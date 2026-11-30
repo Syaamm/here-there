@@ -40,6 +40,7 @@ function OneLimit({ title, text, label, which, current, choices, show, editable,
   const act = useAction(onSaved);
   const [draft, setDraft] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [hint, setHint] = useState<string | null>(null); // why a typed character was not kept
   const root = data.items.find((p) => p.kind === 'global') ?? null;
   const value = draft ?? String(current);
   const typed = Number(value);
@@ -65,12 +66,16 @@ function OneLimit({ title, text, label, which, current, choices, show, editable,
       <div className="set-limit-text">
         <strong>{title}</strong>
         <span className="muted small">{text}</span>
-        {(act.error || problem) && <span className="small" role="alert" style={{ color: '#b42318', fontWeight: 500 }}>{act.error ?? problem}</span>}
+        {(act.error || problem || hint) && <span className="small" role="alert" style={{ color: '#b42318', fontWeight: 500 }}>{act.error ?? problem ?? hint}</span>}
       </div>
       <div className="set-limit-set">
         {editable && manual ? (
           <span className="limit-manual">
-            <input type="text" inputMode="numeric" aria-label={label} aria-invalid={problem ? true : undefined} value={value} disabled={act.busy} onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} onKeyDown={(e) => e.key === 'Enter' && dirty && !bad && save()} style={{ width: 72 }} />
+            <input type="text" inputMode="numeric" aria-label={label} aria-invalid={problem ? true : undefined} value={value} disabled={act.busy} onChange={(e) => {
+              const digits = e.target.value.replace(/[^0-9]/g, '');
+              setHint(digits.length !== e.target.value.length ? 'Digits only: no minus sign, letters or spaces.' : digits.length > 3 ? 'At most 3 digits.' : null);
+              setDraft(digits.slice(0, 3));
+            }} onKeyDown={(e) => e.key === 'Enter' && dirty && !bad && save()} style={{ width: 72 }} />
             <span className="muted small">{unit ?? ''}</span>
           </span>
         ) : editable ? (
@@ -86,7 +91,7 @@ function OneLimit({ title, text, label, which, current, choices, show, editable,
         )}
         {dirty ? (
           <div className="cell-actions">
-            <button className="btn small" onClick={() => setDraft(null)} disabled={act.busy}>
+            <button className="btn small" onClick={() => (setDraft(null), setHint(null))} disabled={act.busy}>
               Cancel
             </button>
             <button className="btn small primary" onClick={save} disabled={act.busy || bad}>

@@ -27,6 +27,10 @@ export function installFormErrors() {
     (e) => {
       e.preventDefault(); // no browser bubble
       const el = e.target as HTMLInputElement;
+      // a message left under a field that is valid now (typed, pasted or filled in another way) goes first
+      el.form?.querySelectorAll<HTMLInputElement>('input, select, textarea').forEach((f) => {
+        if (f !== el && f.willValidate && f.validity.valid) clear(f);
+      });
       const text = el.validationMessage || 'This field is required';
       show(el, text.charAt(0).toUpperCase() + text.slice(1));
       const form = el.form;
@@ -41,4 +45,5 @@ export function installFormErrors() {
   };
   document.addEventListener('input', fix, true);
   document.addEventListener('change', fix, true);
+  document.addEventListener('focusout', fix, true);
 }

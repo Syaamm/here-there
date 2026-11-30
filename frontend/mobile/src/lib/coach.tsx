@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Modal, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Modal, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, Mask, Rect } from 'react-native-svg';
 import { Text } from '@/components/ScaledText';
 import { StepBars } from '@/components/StepMotion';
@@ -89,7 +89,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
         if (!(w > 0 && h > 0)) return skip();
         setBox({ x, y, w, h });
       });
-    }, 60);
+    }, 30);
     return () => {
       live = false;
       clearTimeout(timer);
@@ -107,6 +107,8 @@ export function CoachProvider({ children }: { children: ReactNode }) {
 }
 
 const PAD = 8; // the spotlight is a little bigger than the thing
+const MOVE = 380; // the spotlight and the card glide to the next thing in this many ms
+const glide = Easing.inOut(Easing.cubic);
 
 function Overlay({ step, index, total, box, loading, onNext, onBack, onGo, onSkip }: { step: CoachStep; index: number; total: number; box: Box | null; loading: boolean; onNext: () => void; onBack: () => void; onGo: (i: number) => void; onSkip: () => void }) {
   const { t } = useT();
@@ -131,30 +133,115 @@ function Overlay({ step, index, total, box, loading, onNext, onBack, onGo, onSki
   // the card sits under the spotlight, or over it when the thing is in the lower half of the screen (the dock)
   const above = !!spot && spot.y + spot.h / 2 > sh / 2;
   const left = spot ? Math.max(16, Math.min(sw - 16 - cardW, spot.x + spot.w / 2 - cardW / 2)) : (sw - cardW) / 2;
-  const place = !spot ? { top: Math.max(sh * 0.3, 80) } : above ? { bottom: sh - spot.y + 14 } : { top: spot.y + spot.h + 14 };
+
+  // The spotlight is one rounded hole whose position and size glide between steps (a step with no thing closes it to a point).
+  // The card is moved with transforms only (native thread) and its words cross-fade, so nothing jumps or flashes.
+  const dim = useRef(new Animated.Value(0)).current;
+  const cardX = useRef(new Animated.Value(0)).current;
+  const anchorY = useRef(new Animated.Value(0)).current; // where the card's top (below the thing) or bottom (above it) sits
+  const aboveV = useRef(new Animated.Value(0)).current; // 1 when the card sits above the thing
+  const cardHv = useRef(new Animated.Value(0)).current; // the card's own height, fed by layout without a re-render
+  const cardIn = useRef(new Animated.Value(0)).current;
+  const words = useRef(new Animated.Value(1)).current;
+  const [ready, setReady] = useState(false);
+  const placed = useRef(false);
+  // the words on show: they change while faded out, so the card never changes size in view of a half-written step
+  const [shown, setShown] = useState({ step, index });
+  const latest = useRef({ step, index });
+  latest.current = { step, index };
+
+  useEffect(() => {
+    Animated.timing(dim, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [dim]);
+
+  const sx = spot?.x, sy = spot?.y, swd = spot?.w, sht = spot?.h;
+  // Two static spotlights that cross-fade (opacity only, on the native thread): redrawing an SVG mask every frame is what made the tour stutter.
+  type Slot = { spot: typeof spot; d: number };
+  const [slots, setSlots] = useState<[Slot, Slot]>([{ spot: null, d: 0 }, { spot: null, d: 0 }]);
+  const fades = useRef([new Animated.Value(1), new Animated.Value(0)]).current;
+  const active = useRef(0);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      setSlots([{ spot, d }, { spot: null, d: 0 }]);
+      return;
+    }
+    const to = 1 - active.current;
+    const from = active.current;
+    active.current = to;
+    setSlots((cur) => (to === 0 ? [{ spot, d }, cur[1]] : [cur[0], { spot, d }]));
+    fades[to].setValue(0);
+    Animated.parallel([
+      Animated.timing(fades[to], { toValue: 1, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(fades[from], { toValue: 0, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+    ]).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sx, sy, swd, sht, d, sw, sh]);
+
+  // The card moves ONCE per step, with transforms only. Its position does not depend on its height in React (the height is
+  // subtracted natively), so a change of text never restarts the move halfway.
+  useEffect(() => {
+    if (!ready || loading) return;
+    const y = spot ? (above ? spot.y - 14 : spot.y + spot.h + 14) : Math.max(sh * 0.3, 80);
+    if (!placed.current) {
+      placed.current = true; // the first time it appears it is simply there, then fades in
+      cardX.setValue(left);
+      anchorY.setValue(y);
+      aboveV.setValue(above ? 1 : 0);
+      Animated.timing(cardIn, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      return;
+    }
+    Animated.parallel([
+      Animated.timing(cardX, { toValue: left, duration: MOVE, easing: glide, useNativeDriver: true }),
+      Animated.timing(anchorY, { toValue: y, duration: MOVE, easing: glide, useNativeDriver: true }),
+      Animated.timing(aboveV, { toValue: above ? 1 : 0, duration: MOVE, easing: glide, useNativeDriver: true }),
+    ]).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, loading, sx, sy, swd, sht, above, left, sh]);
+
+  // the words fade out, change, and fade back in
+  useEffect(() => {
+    if (shown.index === index) return;
+    words.stopAnimation();
+    Animated.timing(words, { toValue: 0, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
+      if (!finished) return;
+      setShown(latest.current);
+      Animated.timing(words, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    });
+  }, [index, shown.index, words]);
+
   return (
     <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={onSkip}>
       <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
-        <Svg width={sw} height={sh} style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Defs>
-            <Mask id="coach-cut">
-              <Rect x={0} y={0} width={sw} height={sh} fill="white" />
-              {spot ? <Rect x={spot.x} y={spot.y} width={spot.w} height={spot.h} rx={d ? d / 2 : Math.min(Math.min(spot.w, spot.h) / 2, sc(28))} fill="black" /> : null}
-            </Mask>
-          </Defs>
-          <Rect x={0} y={0} width={sw} height={sh} fill="rgba(8,24,20,0.72)" mask="url(#coach-cut)" />
-        </Svg>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: dim }]}>
+          {slots.map((sl, i) => (
+            <Animated.View key={i} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fades[i] }]}>
+              <Svg width={sw} height={sh} style={StyleSheet.absoluteFill}>
+                <Defs>
+                  <Mask id={`coach-cut-${i}`}>
+                    <Rect x={0} y={0} width={sw} height={sh} fill="white" />
+                    {sl.spot ? <Rect x={sl.spot.x} y={sl.spot.y} width={sl.spot.w} height={sl.spot.h} rx={sl.d ? sl.d / 2 : Math.min(Math.min(sl.spot.w, sl.spot.h) / 2, sc(28))} fill="black" /> : null}
+                  </Mask>
+                </Defs>
+                <Rect x={0} y={0} width={sw} height={sh} fill="rgba(8,24,20,0.72)" mask={`url(#coach-cut-${i})`} />
+              </Svg>
+            </Animated.View>
+          ))}
+        </Animated.View>
         {/* the dimmed screen takes the touches: the tour is read, not tapped through (Next or Skip) */}
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => undefined} />
-        {loading ? null : (
-          <View accessibilityViewIsModal style={[{ position: 'absolute', left, width: cardW, backgroundColor: c.surface, borderRadius: sc(18), padding: sp(16), gap: sp(8) }, place]}>
+        {(
+          <Animated.View accessibilityViewIsModal onLayout={(e) => { cardHv.setValue(e.nativeEvent.layout.height); if (!ready) setReady(true); }} style={{ position: 'absolute', left: 0, top: 0, width: cardW, backgroundColor: c.surface, borderRadius: sc(18), padding: sp(16), gap: sp(8), opacity: cardIn, transform: [{ translateX: cardX }, { translateY: Animated.subtract(anchorY, Animated.multiply(aboveV, cardHv)) }] }}>
             {/* the steps: tap a bar to jump to it (back or forward), or swipe the card */}
             <View style={{ marginVertical: sp(6) }}>
               <StepBars step={index} count={total} track={c.sand} fill={c.forest} onPick={onGo} />
             </View>
-            <Text style={{ color: c.muted, fontSize: 12, fontWeight: '600', letterSpacing: 0.4 }}>{t('{n} of {total}', { n: index + 1, total })}</Text>
-            <Text accessibilityRole="header" style={{ color: c.text, fontSize: 18, lineHeight: 24, fontWeight: '700' }}>{step.title}</Text>
-            <Text style={{ color: c.text, fontSize: 15, lineHeight: 22 }}>{step.text}</Text>
+            <Animated.View style={{ gap: sp(8), opacity: words }}>
+              <Text style={{ color: c.muted, fontSize: 12, fontWeight: '600', letterSpacing: 0.4 }}>{t('{n} of {total}', { n: shown.index + 1, total })}</Text>
+              <Text accessibilityRole="header" style={{ color: c.text, fontSize: 18, lineHeight: 24, fontWeight: '700' }}>{shown.step.title}</Text>
+              <Text style={{ color: c.text, fontSize: 15, lineHeight: 22 }}>{shown.step.text}</Text>
+            </Animated.View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: sp(6) }}>
               {last ? <View /> : (
                 <Pressable accessibilityRole="button" hitSlop={8} onPress={onSkip} style={{ minHeight: sc(44), justifyContent: 'center', paddingRight: sph(12) }}>
@@ -179,7 +266,7 @@ function Overlay({ step, index, total, box, loading, onNext, onBack, onGo, onSki
               </Pressable>
               </View>
             </View>
-          </View>
+          </Animated.View>
         )}
       </View>
     </Modal>

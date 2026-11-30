@@ -100,6 +100,8 @@ export function OverviewPage({ go, openReport }: { go: (p: string) => void; open
   }, [loading, spanKey]);
   const changingDays = loading && !!data && loadedFor.current !== spanKey;
   const refresh = useRefresh(() => Promise.all([reload(), reports.reload(), waitingSummary.reload()]));
+  // nothing is drawn until all three answers are in, so the cards never show a second of zeros first
+  const ready = !!data && !(reports.loading && !reports.data) && !(waitingSummary.loading && !waitingSummary.data);
   const now = Date.now();
   const open1 = (id: string) => (openReport ? openReport(id) : go('reports'));
 
@@ -164,8 +166,8 @@ export function OverviewPage({ go, openReport }: { go: (p: string) => void; open
       }
     >
       <ErrorBanner message={error} onRetry={reload} />
-      {!data && !error && <Loading rows={8} />}
-      {data && (
+      {!ready && !error && <Loading rows={8} />}
+      {data && ready && (
         // dimmed while a refresh runs, or while the newly chosen days load (the old numbers stay until the new ones are in)
         <div className={refresh.busy || changingDays ? 'stack refreshable refreshing' : 'stack refreshable'} aria-busy={refresh.busy || changingDays}>
           <div className="ov-top">

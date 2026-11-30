@@ -70,13 +70,13 @@ export function OnboardingHeading({ title, subtitle }: { title: string; subtitle
 export function InterestTile({ label, photo, selected, onPress, index = 0 }: { label: string; photo?: ImageSource | number; selected: boolean; onPress: () => void; /** its place in the list: the tiles ease in one after another */ index?: number }) {
   const { c, mode } = useTheme();
   // 0 = not picked, 1 = picked: one value drives everything that changes, so it all moves as one
+  // everything below is opacity/transform only, so it all runs on the native thread and stays smooth while the screen re-renders
   const v = useRef(new Animated.Value(selected ? 1 : 0)).current;
   useEffect(() => {
-    Animated.timing(v, { toValue: selected ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    Animated.timing(v, { toValue: selected ? 1 : 0, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
   }, [selected, v]);
   const rest = mode === 'there' ? '#fff' : c.surface;
-  const fill = v.interpolate({ inputRange: [0, 1], outputRange: [rest, c.forest] });
-  const edge = v.interpolate({ inputRange: [0, 1], outputRange: ['rgba(0,0,0,0.08)', c.forest] });
+  const fillStyle = { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: sc(999), borderWidth: 1 } as const;
   return (
     <Reveal index={index + 1} style={{ flexBasis: '48%', flexGrow: 1 }}>
     <Pressable
@@ -87,11 +87,19 @@ export function InterestTile({ label, photo, selected, onPress, index = 0 }: { l
         tap('Light');
         onPress();
       }}
-      style={({ pressed: p }) => [{ minHeight: sc(62), borderRadius: sc(999), flexDirection: 'row', alignItems: 'center', gap: sp(10), paddingVertical: photo ? sp(4) : 0, paddingLeft: photo ? sph(4) : sph(22), paddingRight: sph(12) }, pressed(p)]}
+      // press feedback is a light dim only: no shrinking, so it never fights the selection fade
+      style={({ pressed: p }) => ({ minHeight: sc(62), borderRadius: sc(999), flexDirection: 'row', alignItems: 'center', gap: sp(10), paddingVertical: photo ? sp(4) : 0, paddingLeft: photo ? sph(4) : sph(22), paddingRight: sph(12), opacity: p ? 0.9 : 1 })}
     >
-      {/* the fill and the edge sit behind the content and fade between the two looks */}
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: sc(999), borderWidth: 1, backgroundColor: fill, borderColor: edge }} />
-      {photo ? <RoundPhoto source={photo} size={sc(54)} ring={selected} /> : null}
+      {/* two stacked layers: the resting look, and the picked look fading in on top of it */}
+      <View pointerEvents="none" style={[fillStyle, { backgroundColor: rest, borderColor: 'rgba(0,0,0,0.08)' }]} />
+      <Animated.View pointerEvents="none" style={[fillStyle, { backgroundColor: c.forest, borderColor: c.forest, opacity: v }]} />
+      {photo ? (
+        <View style={{ width: sc(54), height: sc(54) }}>
+          <RoundPhoto source={photo} size={sc(54)} />
+          {/* the white ring fades in over the photo (the photo itself never changes size) */}
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: sc(27), borderWidth: 1.5, borderColor: '#fff', opacity: v }} />
+        </View>
+      ) : null}
       {/* two copies of the label, one dark and one white, cross-fade: a text colour cannot be animated smoothly on its own */}
       <View style={{ flex: 1 }}>
         <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
@@ -102,7 +110,7 @@ export function InterestTile({ label, photo, selected, onPress, index = 0 }: { l
         </Animated.View>
       </View>
       {/* the check: always takes its space, so the label never shifts; it only fades in */}
-      <Animated.View style={{ width: sc(24), height: sc(24), borderRadius: sc(12), backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1] }) }] }}>
+      <Animated.View style={{ width: sc(24), height: sc(24), borderRadius: sc(12), backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
         <Ionicons name="checkmark" size={sc(16)} color={c.forest} />
       </Animated.View>
     </Pressable>

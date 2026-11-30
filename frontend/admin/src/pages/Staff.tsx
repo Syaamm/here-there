@@ -18,7 +18,11 @@ export function StaffPage({ me }: { me: Session }) {
   const [saved, setSaved] = useState<string | null>(null);
   const act = useAction(list.reload);
   const remove = async (m: Member) => {
-    if (await askConfirm(`Delete ${m.displayName ?? m.email}?`, 'They are signed out at once and can no longer use the console. This cannot be undone.', 'Delete')) act.run(async () => void (await api('DELETE', `/v1/admin/staff/${m.id}`)));
+    if (await askConfirm(`Delete ${m.displayName ?? m.email}?`, 'They are signed out at once and can no longer use the console. This cannot be undone.', 'Delete'))
+      act.run(async () => {
+        await api('DELETE', `/v1/admin/staff/${m.id}`);
+        setSaved(`${m.displayName ?? m.email} was deleted.`);
+      });
   };
 
   const rows = (list.data?.items ?? []).filter((m) => `${m.email} ${m.displayName ?? ''} ${roleLabel(m.role)}`.toLowerCase().includes(q.trim().toLowerCase()));
@@ -93,7 +97,7 @@ export function StaffPage({ me }: { me: Session }) {
                     <td className="end">
                       {m.role === 'staff' && (
                         <>
-                        <button className="btn small" onClick={() => setEditing(m)}>
+                        <button className="btn small" onClick={() => (setEditing(m), setSaved(null))}>
                           Edit
                         </button>
                         <button className="icon-btn staff-del" aria-label={`Delete ${m.displayName ?? m.email}`} title="Delete" disabled={act.busy} onClick={() => remove(m)}>
@@ -150,7 +154,9 @@ export function StaffPage({ me }: { me: Session }) {
             else await api('PATCH', `/v1/admin/staff/${editing.id}`, { permissions: perms, ...(email && email !== editing.email && { email }), ...(password && { password }) });
             if (editing.role !== 'staff') {
               if (email && email !== editing.email) setSaved('Saved. Sign in with the new email next time.');
+              else setSaved(null);
             } else if (password || (email && email !== editing.email)) setSaved('Saved. Their sign-in details changed and they were signed out everywhere.');
+            else setSaved(`${editing.displayName ?? editing.email}'s access was updated.`);
             setEditing(null);
             list.reload();
           }}
@@ -174,15 +180,22 @@ function StaffDialog({ start, person, own, onPassword, onClose, onSave }: { own?
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => ref.current?.showModal(), []);
-  const backdrop = useBackdropClose(ref, onClose); // a click on the dark area closes it
   const toggle = (p: Permission) => setPerms((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]));
+  const unchanged = editing && !password && email === start?.email && perms.length === start?.perms.length && perms.every((x) => start?.perms.includes(x));
+  // Esc, the dark area and Cancel ask first when something was typed, so it is not lost silently
+  const dirty = editing ? !unchanged : !!(name.trim() || email.trim() || password);
+  const close = async () => {
+    if (!dirty || (await askConfirm('Discard your changes?', 'What you typed will be lost.', 'Discard'))) onClose();
+  };
+  const backdrop = useBackdropClose(ref, close); // a click on the dark area closes it
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!editing && name.trim().length < 2) return setError('Enter a name of at least 2 characters.');
     setBusy(true);
     setError(null);
     try {
-      await onSave({ name, email, perms, password });
+      await onSave({ name: name.trim(), email: email.trim(), perms, password });
     } catch (err) {
       setError(errMsg(err));
     } finally {
@@ -199,9 +212,8 @@ function StaffDialog({ start, person, own, onPassword, onClose, onSave }: { own?
   };
   const DESC: Record<Permission, string> = { reports: 'Read and decide reports and appeals', verification: 'See identity checks and download lists', users: 'Look people up, warn or suspend them', content: 'See activities and trips, remove them' };
   const shownName = editing ? (person?.name ?? email) : name || 'New staff member';
-  const unchanged = editing && !password && email === start?.email && perms.length === start?.perms.length && perms.every((x) => start?.perms.includes(x));
   return (
-    <dialog ref={ref} className="dialog staff-dlg" onCancel={(e) => (e.preventDefault(), onClose())} aria-labelledby="staff-dlg" {...backdrop}>
+    <dialog ref={ref} className="dialog staff-dlg" onCancel={(e) => (e.preventDefault(), void close())} aria-labelledby="staff-dlg" {...backdrop}>
       <form onSubmit={submit}>
         <header className="sd-head">
           <Avatar name={shownName} photo={person?.photo ?? null} />
@@ -218,12 +230,12 @@ function StaffDialog({ start, person, own, onPassword, onClose, onSave }: { own?
           {!editing && (
             <label>
               Name
-              <input required minLength={2} maxLength={40} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+              <input required minLength={2} maxLength={40} autoFocus value={name} onChange={(e) => (setName(e.target.value), setError(null))} />
             </label>
           )}
           <label>
             Email
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+            <input type="email" required value={email} onChange={(e) => (setEmail(e.target.value), setError(null))} autoComplete="off" />
           </label>
           {!own && (
             <>
@@ -268,7 +280,7 @@ function StaffDialog({ start, person, own, onPassword, onClose, onSave }: { own?
         </section>
         )}
         <div className="row end sd-foot">
-          <button type="button" className="btn" onClick={onClose}>
+          <button type="button" className="btn" onClick={() => void close()}>
             Cancel
           </button>
           <button className="btn primary" disabled={busy || !!unchanged}>

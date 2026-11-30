@@ -391,7 +391,7 @@ export class AdminController {
   @Post('staff')
   async createStaff(@CurrentUser() actor: User, @Body() body: unknown) {
     const dto = parse(staffCreateSchema, body);
-    if (await this.prisma.user.findUnique({ where: { email: dto.email } })) throw E.conflict('EMAIL_TAKEN', 'An account with that email already exists. Change its role from the Users page instead.');
+    if (await this.prisma.user.findUnique({ where: { email: dto.email } })) throw E.conflict('EMAIL_TAKEN', 'An account with that email already exists. Use a different email address.');
     const permissions = dto.permissions ?? [...STAFF_PERMISSIONS];
     const user = await this.prisma.user.create({
       data: {
