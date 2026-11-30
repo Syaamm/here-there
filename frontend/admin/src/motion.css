@@ -96,3 +96,43 @@
   .main > .page { animation: mo-slide-page 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards; clip-path: none; }
   @keyframes mo-slide-page { from { transform: translateX(56px); } to { transform: none; } }
 }
+
+/* The page change is a View Transition on the main area only (the sidebar stays put): the old page stays on screen, with no fade, until the new
+   page is drawn, and the new one slides over it from the right. This replaces the .page animation above, which restarted from an empty frame. */
+.main { view-transition-name: console-page; }
+::view-transition-old(console-page) { animation: none; }
+::view-transition-new(console-page) { animation: mo-vt-slide 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; mix-blend-mode: normal; }
+::view-transition-group(console-page) { animation-duration: 0s; }
+@keyframes mo-vt-slide { from { transform: translateX(48px); } to { transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .main > .page { animation: none; }
+}
+
+/* Fix: the content area had no background of its own, so the old page showed through the new one while it slid ("overlap"). It now has the page colour,
+   so the new page covers the old one completely, and it only rises a few pixels instead of travelling sideways. */
+.main { background: var(--bg); }
+::view-transition-new(console-page) { animation: mo-vt-rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes mo-vt-rise { from { transform: translateY(14px); } to { transform: none; } }
+
+/* Sidebar clicks: no more jerk or blur. Scaling and shifting the text made it soft on screen and the pressed shrink jumped the whole row,
+   so the label stays still and the press has no shrink. The pill still sweeps in and the icon nudges by whole pixels, with no scaling. */
+@media (prefers-reduced-motion: no-preference) {
+  .side .nav:active { transform: none; }
+  .side .nav:hover > .nav-label, .side .nav:focus-visible > .nav-label { transform: none; }
+  .side .nav:hover > .icon, .side .nav:focus-visible > .icon { transform: translateX(2px); }
+  .side .nav > .nav-label, .side .nav > .badge { transition: none; }
+  .side .nav { -webkit-font-smoothing: antialiased; backface-visibility: hidden; }
+  .side .nav.active::before { opacity: 0; transition: none; }
+}
+
+/* The blur on a menu click: besides the content area, the browser also cross-faded the WHOLE window (sidebar included) by default, which looked soft
+   and flickery. Only the content area animates now; everything else switches instantly. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-group(root) { animation-duration: 0s; }
+.side { view-transition-name: console-side; }
+::view-transition-group(console-side), ::view-transition-old(console-side), ::view-transition-new(console-side) { animation: none; }
+
+/* Collapsed (icons only) sidebar: the count bubbles (77, 1) are no longer cut off by the item, and the icon stays centred in its circle on hover */
+.side .nav { overflow: visible !important; }
+.shell.collapsed .side .nav:hover > .icon, .shell.collapsed .side .nav:focus-visible > .icon { transform: none; }
+.shell.collapsed .side .nav .badge { z-index: 2; }

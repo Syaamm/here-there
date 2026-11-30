@@ -96,6 +96,17 @@ export function ContentPage({ me }: { me: Session }) {
 
   // this month opens at today (or the next day with something on): earlier days are a scroll up
   const scrolled = useRef('');
+  const glideRef = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(glideRef.current), []);
+  // the opening list stays hidden until it is on its right page AND scrolled to today, so the reader never sees it start at the top and run down
+  const [placed, setPlaced] = useState('');
+  const openKey = `${tab}|${status}|${month}`;
+  useEffect(() => {
+    if (day || month !== 0) {
+      scrolled.current = '';
+      setPlaced('');
+    }
+  }, [day, month]);
   useEffect(() => {
     const key = `${tab}|${status}|${month}`;
     // this month opens at today (activities and trips alike); only once this tab's own list has arrived, and only once per tab / filter / month
@@ -107,21 +118,45 @@ export function ContentPage({ me }: { me: Session }) {
     const target = days.find((d) => d.key >= today) ?? days[days.length - 1];
     let tries = 0;
     let frame = 0;
+    // the glide runs on its own (glideRef) so later re-renders do not cut it short
     const place = () => {
       const el = document.querySelector<HTMLElement>(`.au-card[data-day="${target.key}"]`);
       if (!el) {
         // the cards are not on screen yet: look again on the next frame (a few times)
         if (++tries < 20) frame = requestAnimationFrame(place);
+        else setPlaced(key); // could not find it: show the list as it is rather than keep it hidden
         return;
       }
       scrolled.current = key;
       // scroll whatever holds the list (the list card, or the page itself on a small screen) so today's card is first, just under the day header
       el.style.scrollMarginTop = '62px';
-      el.scrollIntoView({ block: 'start', inline: 'nearest' });
+      setPlaced(key);
+      // the list opens at the top of its page, then glides down to today: a slow, eased scroll (the browser's own smooth scroll is too quick to read)
+      const box = el.closest<HTMLElement>('.au-scroll');
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!box || box.scrollHeight <= box.clientHeight || reduce) {
+        el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' as ScrollBehavior });
+        return;
+      }
+      const delta = el.getBoundingClientRect().top - box.getBoundingClientRect().top - 62;
+      const start = box.scrollTop;
+      const ms = Math.min(1400, Math.max(600, Math.abs(delta) * 0.9));
+      const t0 = performance.now() + 250; // a short pause first, so the list is seen at its top
+      const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+      const step = (now: number) => {
+        const k = Math.min(1, Math.max(0, (now - t0) / ms));
+        box.scrollTop = start + delta * ease(k);
+        if (k < 1) glideRef.current = requestAnimationFrame(step);
+      };
+      glideRef.current = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(place);
     return () => cancelAnimationFrame(frame);
   }, [days, month, tab, status, day, list.loading, land, pageNo]);
+
+  const settled = list.data && land?.key === landKey && land.page === pageNo && list.data.page === pageNo && !list.loading;
+  // hidden only until the right page of the list has arrived (so page 1 is never seen first); it then shows at its top and glides to today
+  const hold = !day && month === 0 && placed !== openKey && !settled;
 
   return (
     <Page
@@ -165,7 +200,7 @@ export function ContentPage({ me }: { me: Session }) {
       {list.loading && !list.data && <Loading rows={5} />}
       {list.data && days.length === 0 && <Empty>Nothing in {monthName}.</Empty>}
       {days.length > 0 && (
-        <DayLog key={`${tab}|${status}|${month}|${day}`} label={isAct ? 'Activities' : 'Trips'} title={isAct ? 'Activities' : 'Trips'} count={`${list.data?.total ?? items.length}`} footer={<PageBar page={list.data?.page ?? 1} pages={list.data?.pages ?? 1} total={list.data?.total ?? items.length} noun={isAct ? ['activity', 'activities'] : ['trip', 'trips']} onPage={setPageNo} busy={list.loading} />}>
+        <DayLog hidden={hold} key={`${tab}|${status}|${month}|${day}`} label={isAct ? 'Activities' : 'Trips'} title={isAct ? 'Activities' : 'Trips'} count={`${list.data?.total ?? items.length}`} footer={<PageBar page={list.data?.page ?? 1} pages={list.data?.pages ?? 1} total={list.data?.total ?? items.length} noun={isAct ? ['activity', 'activities'] : ['trip', 'trips']} onPage={setPageNo} busy={list.loading} />}>
           {days.map((d) => (
             <DayCard
               key={d.key}

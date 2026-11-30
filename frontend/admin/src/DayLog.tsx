@@ -25,7 +25,7 @@ export const dayKey = (iso: string) => {
  * One scrolling card of days (Audit log, Content). The header stays on top with the title, the count and Expand all /
  * Collapse all; each day keeps its date pinned on the left while its rows scroll past.
  */
-export function DayLog({ title, count, label, children, footer }: { title: ReactNode; count: ReactNode; label: string; children: ReactNode; footer?: ReactNode }) {
+export function DayLog({ title, count, label, children, footer, hidden }: { hidden?: boolean; title: ReactNode; count: ReactNode; label: string; children: ReactNode; footer?: ReactNode }) {
   const [all, setAll] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const isOpen = (id: string) => overrides[id] ?? all;
@@ -33,7 +33,7 @@ export function DayLog({ title, count, label, children, footer }: { title: React
   const setEvery = (v: boolean) => (setAll(v), setOverrides({}));
   return (
     <DayCtx.Provider value={{ isOpen, toggle }}>
-      <section className="au-scroll" aria-label={label}>
+      <section className="au-scroll" aria-label={label} style={hidden ? { visibility: 'hidden' } : undefined}>
         <header className="au-head">
           <h2>{title}</h2>
           <div className="au-head-right">
