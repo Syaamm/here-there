@@ -54,7 +54,7 @@ const page = 'A page: { items, nextCursor } (nextCursor is null on the last page
 const accept = z.object({ accept: z.boolean() });
 const attended = z.object({ attended: z.boolean() });
 const userRef = z.object({ userId: z.string().min(1) });
-const adopt = z.object({ adopt: z.boolean().default(false) });
+const adopt = z.object({ adopt: z.boolean().default(false), timeZone: z.string().max(60).optional() });
 
 /** One entry per route. A test fails when a route exists without an entry (or an entry without a route). */
 export const ROUTE_DOCS: Record<string, RouteDoc> = {
@@ -219,8 +219,10 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
   // ---------------------------------------------------------------- safety
   'POST /v1/reports': { tag: T.safety, summary: 'Report a person, activity, trip or message', body: safety.reportSchema, returns: '{ id, status, priority, expectedWithin, coverage, emergency }. Category immediate_danger and physical_safety are urgent: looked at first, and immediate danger alerts every moderator at once. The answer also carries the emergency number to show the person.', errors: ['RATE_LIMITED'] },
   'GET /v1/reports/policy': { tag: T.safety, summary: 'How reports are handled: coverage hours, answer times and the emergency number', returns: '{ coverage: { text, onDutyNow }, answerWithin: { urgent, normal }, emergency: { number, text } }. Public.' },
-  'GET /v1/me/reports-about-me': { tag: T.safety, summary: 'Reports about me where staff took a decision, and whether I can appeal', returns: page + ' Each item: { id, category, targetType, decidedAt, decision, appeal: { id, state, decision } | null, canAppeal }, newest first. Never who reported or what they wrote. Appeal once with POST /v1/me/appeals (kind report, targetId = the report id).' },
-  'GET /v1/me/reports': { tag: T.safety, summary: 'Reports I made and where each stands', returns: page + ' Each item: { id, category, targetType, status, outcome, createdAt }, newest first. A person who reports cannot appeal: it goes to the moderators.' },
+  'GET /v1/me/reports-about-me': { tag: T.safety, summary: 'Reports about me where staff took a decision, and whether I can appeal', returns: page + ' Each item: { id, category, targetType, about: { kind: message | activity | trip | profile, text } | null, decidedAt, decision, appeal: { id, state, decision } | null, canAppeal }, newest first. about says what was reported (the first words of the message, or the title). Never who reported or what they wrote. Appeal once with POST /v1/me/appeals (kind report, targetId = the report id).' },
+  'GET /v1/me/reports-about-me/{id}': { tag: T.safety, summary: 'One decision about me, by id (what an alert opens)', returns: 'The same item as the list: { id, category, targetType, about, decidedAt, decision, appeal, canAppeal }. 404 when it is not a decided report about me.', errors: ['NOT_FOUND'] },
+  'GET /v1/me/reports': { tag: T.safety, summary: 'Reports I made and where each stands', returns: page + ' Each item: { id, category, targetType, status, outcome, createdAt, decidedAt, decision }, newest first. decision is what staff wrote when they decided it (null until then). A person who reports cannot appeal: it goes to the moderators.' },
+  'GET /v1/me/reports/{id}': { tag: T.safety, summary: 'One report I made, by id (what an alert opens)', returns: 'The same item as the list: { id, category, targetType, status, outcome, createdAt, decidedAt, decision }. 404 when it is not my report.', errors: ['NOT_FOUND'] },
   'GET /v1/blocks': { tag: T.safety, summary: 'People I have blocked, newest first', returns: page + ' Each item: { userId, displayName }.' },
   'POST /v1/blocks': { tag: T.safety, summary: 'Block a person (works across HERE and THERE, ends any follow)', body: safety.blockSchema, errors: ['INVALID_TARGET', 'NOT_FOUND'] },
   'DELETE /v1/blocks/{userId}': { tag: T.safety, summary: 'Unblock a person' },

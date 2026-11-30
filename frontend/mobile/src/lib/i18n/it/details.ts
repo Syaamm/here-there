@@ -381,6 +381,8 @@ export const details: Record<string, string> = {
   'Change a stop or idea': 'Modifica una tappa o un’idea',
   'Add a stop or idea': 'Aggiungi una tappa o un’idea',
   'What is the plan?': 'Qual è il programma?',
+  'Write what the plan is (at least 2 letters).': 'Scrivi qual è il programma (almeno 2 lettere).',
+  '* Required': '* Obbligatorio',
   'Use {name}': 'Usa {name}',
   'Price per person in {cur}, per night': 'Prezzo a persona in {cur}, a notte',
   'Price per person in {cur}, per day': 'Prezzo a persona in {cur}, al giorno',

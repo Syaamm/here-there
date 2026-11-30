@@ -22,7 +22,7 @@ Request bodies and query strings are generated from the same validation rules th
 - [HERE activities](#here-activities) (34)
 - [Admin console](#admin-console) (59)
 - [Sign-in and account](#sign-in-and-account) (33)
-- [Safety, blocks and follows](#safety-blocks-and-follows) (14)
+- [Safety, blocks and follows](#safety-blocks-and-follows) (16)
 - [Chat and date polls](#chat-and-date-polls) (8)
 - [Profile and photo](#profile-and-photo) (16)
 - [THERE trips](#there-trips) (33)
@@ -1364,6 +1364,7 @@ Request body (JSON)
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `reason` | string (3 to 500 characters) | yes |  |
+| `reportId` | string | no |  |
 
 Responses
 
@@ -3066,7 +3067,7 @@ Access: signed in (`Authorization: Bearer <token>`).
 
 Responses
 
-- **200**: A page: { items, nextCursor } (nextCursor is null on the last page). Each item: { id, category, targetType, status, outcome, createdAt }, newest first. A person who reports cannot appeal: it goes to the moderators.
+- **200**: A page: { items, nextCursor } (nextCursor is null on the last page). Each item: { id, category, targetType, status, outcome, createdAt, decidedAt, decision }, newest first. decision is what staff wrote when they decided it (null until then). A person who reports cannot appeal: it goes to the moderators.
 - **401**: Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`
 - **403**: Not allowed. Codes: `ACCOUNT_SUSPENDED`
 - **429**: Too many requests. Codes: `RATE_LIMITED`
@@ -3079,9 +3080,49 @@ Access: signed in (`Authorization: Bearer <token>`).
 
 Responses
 
-- **200**: A page: { items, nextCursor } (nextCursor is null on the last page). Each item: { id, category, targetType, decidedAt, decision, appeal: { id, state, decision } | null, canAppeal }, newest first. Never who reported or what they wrote. Appeal once with POST /v1/me/appeals (kind report, targetId = the report id).
+- **200**: A page: { items, nextCursor } (nextCursor is null on the last page). Each item: { id, category, targetType, about: { kind: message | activity | trip | profile, text } | null, decidedAt, decision, appeal: { id, state, decision } | null, canAppeal }, newest first. about says what was reported (the first words of the message, or the title). Never who reported or what they wrote. Appeal once with POST /v1/me/appeals (kind report, targetId = the report id).
 - **401**: Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`
 - **403**: Not allowed. Codes: `ACCOUNT_SUSPENDED`
+- **429**: Too many requests. Codes: `RATE_LIMITED`
+
+### `GET /v1/me/reports-about-me/{id}`
+
+**One decision about me, by id (what an alert opens)**
+
+Access: signed in (`Authorization: Bearer <token>`).
+
+Parameters
+
+| Name | In | Type | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes |  |
+
+Responses
+
+- **200**: The same item as the list: { id, category, targetType, about, decidedAt, decision, appeal, canAppeal }. 404 when it is not a decided report about me.
+- **401**: Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`
+- **403**: Not allowed. Codes: `ACCOUNT_SUSPENDED`
+- **404**: Not found. Codes: `NOT_FOUND`
+- **429**: Too many requests. Codes: `RATE_LIMITED`
+
+### `GET /v1/me/reports/{id}`
+
+**One report I made, by id (what an alert opens)**
+
+Access: signed in (`Authorization: Bearer <token>`).
+
+Parameters
+
+| Name | In | Type | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes |  |
+
+Responses
+
+- **200**: The same item as the list: { id, category, targetType, status, outcome, createdAt, decidedAt, decision }. 404 when it is not my report.
+- **401**: Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`
+- **403**: Not allowed. Codes: `ACCOUNT_SUSPENDED`
+- **404**: Not found. Codes: `NOT_FOUND`
 - **429**: Too many requests. Codes: `RATE_LIMITED`
 
 ### `GET /v1/proofs/{id}`
@@ -3304,6 +3345,7 @@ Request body (JSON)
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `adopt` | boolean | no | default `false` |
+| `timeZone` | string (0 to 60 characters) | no |  |
 
 Responses
 

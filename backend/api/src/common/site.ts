@@ -3,9 +3,10 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 /**
- * The website: the landing page at `/`, the web version of the app at `/app/` and the admin console at `/admin/`, served by the API itself when it has been
+ * The website: the landing page at `/` and the admin console at `/admin/`, served by the API itself when it has been
  * built (`npm run build:web`, which writes build/site at the repository root). Then one program and one address do everything,
- * so putting the code on a server and starting the API is all that is needed for the admin console to be live. Without a
+ * so putting the code on a server and starting the API is all that is needed for the admin console to be live. There is no web
+ * version of the app: `/app` is never served, even if an old build left a folder for it behind. Without a
  * build (development, tests) nothing here is active and the API answers only the API.
  *
  * `SITE_DIR` points at another folder. The API's own addresses (/v1, the shared-link pages /a and /t, /.well-known) always
@@ -18,7 +19,7 @@ export function siteDir(): string | null {
 
 const API_PATHS = /^\/(v1|a|t|\.well-known)(\/|$)/;
 const ADMIN_PATH = /^\/admin(\/|$)/;
-const APP_PATH = /^\/app(\/|$)/;
+const APP_PATH = /^\/app(\/|$)/; // gone: answered with a 404
 const YEAR = 365 * 86_400;
 
 export function siteHandlers(): RequestHandler[] | null {
@@ -38,15 +39,14 @@ export function siteHandlers(): RequestHandler[] | null {
     },
   });
 
-  const serveFiles = (req: Request, res: Response, next: NextFunction) => (API_PATHS.test(req.path) ? next() : files(req, res, next));
+  const serveFiles = (req: Request, res: Response, next: NextFunction) => (API_PATHS.test(req.path) || APP_PATH.test(req.path) ? next() : files(req, res, next));
 
-  // an address that is a screen of the app (or of the console) rather than a file: send the page, and the app finds its screen
+  // an address that is a screen of the console rather than a file: send the page, and the console finds its screen
   const pages = (req: Request, res: Response, next: NextFunction) => {
     if ((req.method !== 'GET' && req.method !== 'HEAD') || API_PATHS.test(req.path) || path.extname(req.path) || !req.accepts('html')) return next();
-    const admin = ADMIN_PATH.test(req.path);
-    // the landing page is plain files: any other address is left to answer 404
-    if (!admin && !APP_PATH.test(req.path)) return next();
-    res.set('Cache-Control', admin ? 'no-store' : 'no-cache').sendFile(path.join(dir, admin ? 'admin' : 'app', 'index.html'));
+    // the landing page is plain files: any other address (including /app) is left to answer 404
+    if (!ADMIN_PATH.test(req.path)) return next();
+    res.set('Cache-Control', 'no-store').sendFile(path.join(dir, 'admin', 'index.html'));
   };
 
   return [serveFiles, pages];

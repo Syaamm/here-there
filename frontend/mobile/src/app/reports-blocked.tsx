@@ -5,19 +5,20 @@ import { Text } from '@/components/ScaledText';
 import { AcctCard, AcctScreen, StatusTag } from '@/components/AccountParts';
 import { SkeletonReportRow } from '@/components/Skeleton';
 import { Btn, Empty, ErrorBanner, Spinner, Txt } from '@/components/ui';
-import { del, post, type MyAppeal } from '@/lib/api';
+import { del, get, post, type MyAppeal } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
 import { useMe } from '@/lib/auth';
-import { useAction, useRefresh } from '@/lib/hooks';
+import { useAction, useLoad, useRefresh } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 import { PagedTail, useCursorList } from '@/lib/paged';
 import { keyOf, markSeen, needsDot, readSeen } from '@/lib/reportsSeen';
 import { useTheme } from '@/lib/theme';
+import { reportedFor } from '@/lib/constants';
 import { dateText } from '@/lib/format';
 
 
 import { sc, sp, sph } from '@/lib/scale';
-type AboutMe = { id: string; category: string; targetType: string; decidedAt: string | null; decision: string | null; canAppeal: boolean; appeal: { id: string; state: 'open' | 'upheld' | 'rejected'; decision: string | null } | null };
+type AboutMe = { id: string; category: string; targetType: string; about?: { kind: 'message' | 'activity' | 'trip' | 'profile'; text: string | null } | null; taken?: { warning: string | null; messageRemoved: string | null }; decidedAt: string | null; decision: string | null; canAppeal: boolean; appeal: { id: string; state: 'open' | 'upheld' | 'rejected'; decision: string | null } | null };
 type Blocked = { userId: string; displayName?: string };
 type Tone = 'warn' | 'ok' | 'bad' | 'neutral';
 /** The conversation with a moderator about an open appeal, and a box to answer them. */
@@ -84,10 +85,13 @@ export default function ReportsAndBlocked() {
   const appeals = useCursorList<MyAppeal>('/v1/me/appeals', {}, 'me:appeals', { pauseMore: !allRequests });
   const blocks = useCursorList<Blocked>('/v1/blocks', {}, 'blocks');
   const unblock = useAction(() => void blocks.reload());
-  const { refreshing, onRefresh } = useRefresh(() => Promise.all([reports.reload(), appeals.reload(), blocks.reload()]));
   // opened from an alert about one decision or one review request: that one comes first and is marked
   const { reportId, appealId } = useLocalSearchParams<{ reportId?: string; appealId?: string }>();
-  const items = [...(reports.data?.items ?? [])].sort((x, y) => Number(y.id === reportId) - Number(x.id === reportId));
+  // the decision the alert is about is asked for by its id, so it is shown whichever page of the list it is on
+  const focused = useLoad(() => (reportId ? get<AboutMe>(`/v1/me/reports-about-me/${reportId}`).catch(() => null) : Promise.resolve(null)), [reportId], undefined, reportId ? 'me:report-about-me' : undefined);
+  const { refreshing, onRefresh } = useRefresh(() => Promise.all([reports.reload(), appeals.reload(), blocks.reload(), focused.reload()]));
+  const listed = reports.data?.items ?? [];
+  const items = [...(focused.data && !listed.some((x) => x.id === focused.data!.id) ? [focused.data, ...listed] : listed)].sort((x, y) => Number(y.id === reportId) - Number(x.id === reportId));
   const shownItems = allReports ? items : items.slice(0, PREVIEW);
   // a request about a report is shown on that report; the others (a warning, a removed message, a removal, an identity check) have their own list
   const requests = (appeals.data?.items ?? []).filter((a) => a.kind !== 'report').sort((x, y) => Number(y.id === appealId) - Number(x.id === appealId));
@@ -166,8 +170,11 @@ export default function ReportsAndBlocked() {
                 {shownItems.map((x, i) => {
                   const state = stateOfReport(x);
                   return (
-                    <Row key={x.id} focus={x.id === reportId} title={`${x.category === 'host_no_show' ? t('Host did not show up') : x.category.replace(/_/g, ' ')} · ${x.targetType}`} state={state} dot={isNew(keyOf('report', x.id, state), state)} last={i === shownItems.length - 1}>
+                    <Row key={x.id} focus={x.id === reportId} title={`${t('You were reported for')}: ${t(reportedFor(x.category))}`} state={state} dot={isNew(keyOf('report', x.id, state), state)} last={i === shownItems.length - 1}>
+                      {x.about ? <Text style={{ color: c.muted, fontSize: 14, lineHeight: 20 }}>{x.about.kind === 'profile' ? t('About your profile') : x.about.kind === 'message' ? t('About this message: “{text}”', { text: x.about.text ?? t('(no longer available)') }) : x.about.kind === 'trip' ? t('About this trip: {text}', { text: x.about.text ?? t('(no longer available)') }) : t('About this activity: {text}', { text: x.about.text ?? t('(no longer available)') })}</Text> : null}
                       {x.decidedAt ? <Text style={{ color: c.muted, fontSize: 12, lineHeight: 17 }}>{t('Decided {date}', { date: dateText(x.decidedAt) })}</Text> : null}
+                      {x.taken?.warning ? <Text style={{ color: c.text, fontSize: 16, lineHeight: 23 }}>{t('You were sent a warning: {text}', { text: x.taken.warning })}</Text> : null}
+                      {x.taken?.messageRemoved ? <Text style={{ color: c.text, fontSize: 16, lineHeight: 23 }}>{t('The message was removed: {text}', { text: x.taken.messageRemoved })}</Text> : null}
                       {x.decision ? <Text style={{ color: c.text, fontSize: 16, lineHeight: 23 }}>{x.decision}</Text> : null}
                       {x.appeal?.decision ? <Text style={{ color: c.muted, fontSize: 12, lineHeight: 17 }}>{t('Review: {text}', { text: x.appeal.decision })}</Text> : null}
                       {x.canAppeal ? <Btn title={t('Ask for a review')} variant="secondary" small onPress={() => r.push(`/appeal?kind=report&targetId=${x.id}` as never)} style={{ alignSelf: 'flex-start', marginTop: sp(4) }} /> : null}

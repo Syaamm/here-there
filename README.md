@@ -89,7 +89,7 @@ pm2 save
 pm2 logs herethere    # read errors, for example push settings
 ```
 
-The API then serves the landing page at `/`, the web app at `/app/`, the admin console at `/admin/`, the API at `/v1` and live updates at `/v1/live`, all on port 3000 behind nginx. Run one API process only.
+The API then serves the landing page at `/`, the admin console at `/admin/`, the API at `/v1` and live updates at `/v1/live`, all on port 3000 behind nginx. Run one API process only.
 
 **Tests and docs** (in `backend/api`): `npm test`, `npm run docs`. **Phone builds and over-the-air updates:** `deployment/BUILDS.md` (raise `"version"` in `frontend/mobile/package.json` before every build).
 
@@ -120,7 +120,7 @@ npm run deploy
 npm start -w @here-there/api
 ```
 
-`npm run deploy` builds everything (the database client, the API, and the website: the web app and the admin console), creates the database tables, and adds the first admin and sample data only if the database is empty. The API serves the website itself: the app at `/`, the admin console at `/admin/`, the API at `/v1`. Point your web server at the API's port and it is all live at the server's own address, on any domain, with no files to copy. A real launch needs more (keys, real providers): `deployment/FOR_DEPLOYMENT.md`.
+`npm run deploy` builds everything (the database client, the API, and the website: the landing page and the admin console), creates the database tables, and adds the first admin and sample data only if the database is empty. The API serves the website itself: the landing page at `/`, the admin console at `/admin/`, the API at `/v1`. Point your web server at the API's port and it is all live at the server's own address, on any domain, with no files to copy. A real launch needs more (keys, real providers): `deployment/FOR_DEPLOYMENT.md`.
 
 ## Place search (where an activity happens)
 

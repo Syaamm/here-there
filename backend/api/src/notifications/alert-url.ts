@@ -12,7 +12,9 @@ export function alertUrl(type: string, data?: Record<string, unknown> | null): s
   // a moderator's warning or removed message: what they wrote, with the way to ask for a review under it
   const why = d.reason ? `&reason=${q(d.reason)}` : '';
   const about = d.aboutId ? `&aboutType=${q(d.aboutType)}&aboutId=${q(d.aboutId)}&aboutTitle=${q(d.aboutTitle)}` : '';
-  if (type === 'warning' && d.warningId) return `/appeal?kind=warning&targetId=${q(d.warningId)}${why}${about}`;
+  // a general warning (sent from the person's profile) is only shown: no way to ask for a review
+  const general = type === 'warning' && (data as { appealable?: boolean } | null | undefined)?.appealable === false ? '&general=1' : '';
+  if (type === 'warning' && d.warningId) return `/appeal?kind=warning&targetId=${q(d.warningId)}${why}${about}${general}`;
   if (type === 'message_removed' && d.messageId) return `/appeal?kind=message&targetId=${q(d.messageId)}${why}`;
   // an answer to a review request, or a moderator's message in it: that decision or request, first in its list
   if (type === 'appeal_decided' || type === 'appeal_reply') return d.reportId ? `/reports-blocked?reportId=${q(d.reportId)}` : d.appealId ? `/reports-blocked?appealId=${q(d.appealId)}` : '/reports-blocked';

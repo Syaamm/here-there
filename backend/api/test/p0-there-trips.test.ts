@@ -374,7 +374,7 @@ describe('THERE: trips, applications, approval, chat', () => {
 
     // using the poll's dates changes the trip's dates at once, everywhere, and tells every member: no second round of confirmation
     assert.equal((await post(`/v1/polls/${made.body.id}/close`, m1.token, { adopt: true })).body.code, 'NOT_ORGANIZER');
-    assert.equal((await post(`/v1/polls/${made.body.id}/close`, org.token, { adopt: true })).status, 201);
+    assert.equal((await post(`/v1/polls/${made.body.id}/close`, org.token, { adopt: true, timeZone: 'Asia/Kolkata' })).status, 201);
     const d1 = (await get(`/v1/trips/${t.id}`, m1.token)).body;
     assert.equal(d1.datesState, 'tentative', 'nothing waits for confirmation');
     assert.equal(new Date(d1.dateStart).toISOString(), poll.dateStart, 'the trip now has the poll\'s dates');
@@ -382,6 +382,9 @@ describe('THERE: trips, applications, approval, chat', () => {
     for (const who of [m1, m2]) assert.ok((await get('/v1/notifications', who.token)).body.items.some((n: any) => n.type === 'trip_changed' && /New dates/.test(n.title)), 'every member is told');
     const done = (await get(`/v1/conversations/${conv.id}/messages`, org.token)).body.items.filter((x: any) => x.kind === 'system');
     assert.ok(done.some((x: any) => /New dates/.test(x.body)));
+    // the chat says the days the organizer meant (their phone's time zone), not the server's UTC days: no day short
+    const istDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+    assert.ok(done.some((x: any) => x.body.includes(istDay(poll.dateStart)) && x.body.includes(istDay(poll.dateEnd))), "the dates in the chat are the organizer's days");
     assert.equal((await post(`/v1/polls/${made.body.id}/vote`, m1.token, { vote: 'accept' })).body.code, 'POLL_CLOSED');
   });
 

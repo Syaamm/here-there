@@ -20,7 +20,7 @@ import { useVerifyGate } from '@/lib/verifyGate';
 import { TRIP_TAGS } from '@/lib/constants';
 import { TripStylePicker } from '@/components/ThereParts';
 import { AGE_GROUPS, ageGroupLabel, FLEX } from '@/lib/constants';
-import { money, parseDay } from '@/lib/format';
+import { dayAtNoon, money, parseDay } from '@/lib/format';
 import { useAction, useLoad } from '@/lib/hooks';
 import { dropDraft } from '@/lib/drafts';
 import { useFormDraft } from '@/lib/formDraft';
@@ -310,8 +310,8 @@ function TripForm({ onReset }: { onReset: () => void }) {
         travelStyle: f.style,
         originCity: together ? f.originCity.trim() : undefined,
         description: f.description.trim() || undefined,
-        dateStart: start.toISOString(),
-        dateEnd: end.toISOString(),
+        dateStart: dayAtNoon(start).toISOString(),
+        dateEnd: dayAtNoon(end).toISOString(),
         dateFlexibility: f.flex,
         budgetCurrency: 'EUR',
         budgetMin: Math.floor(min),

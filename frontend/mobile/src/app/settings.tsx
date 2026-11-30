@@ -14,6 +14,7 @@ import { useMe } from '@/lib/auth';
 import { useVerifyGate } from '@/lib/verifyGate';
 import { confirmAsync } from '@/lib/confirm';
 import { useAction } from '@/lib/hooks';
+import { tap } from '@/lib/haptics';
 import { LANGS, useLang, useT } from '@/lib/i18n';
 import { useCoach } from '@/lib/coach';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -168,7 +169,7 @@ export default function Settings() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={guest ? t('Sign up') : t('Sign out')}
-        onPress={() => (guest ? signUp() : void signOut())}
+        onPress={() => (tap('Medium'), guest ? signUp() : void signOut())}
         style={({ pressed }) => [{ minHeight: sc(BTN.large), borderRadius: BTN.radiusLarge, backgroundColor: guest ? c.forest : '#FFFFFF', borderWidth: 1, borderColor: guest ? c.forest : 'rgba(0,0,0,0.09)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sp(8), paddingHorizontal: sph(20) }, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
       >
         <Ionicons name={guest ? 'person-add-outline' : 'log-out-outline'} size={sc(20)} color={guest ? '#fff' : c.danger} />

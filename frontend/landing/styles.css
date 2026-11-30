@@ -270,6 +270,45 @@ img, svg { display: block; max-width: 100%; }
 .powered-by a:hover b { text-decoration: underline; text-decoration-color: #7B2FF7; }
 .reveal { opacity: 0; transform: translateY(14px); transition: opacity .34s cubic-bezier(.16,1,.3,1), transform .34s cubic-bezier(.16,1,.3,1); }
 .reveal.is-visible { opacity: 1; transform: translateY(0); }
+
+/* Bigger entrances for the HERE | THERE cards and the app screens (main.js "reveal", which sets the stagger delay).
+   The two cards slide in from opposite sides and meet; each phone rises, settles from a small tilt and lands one after another along its row. */
+.mode-card.reveal { transition-duration: .9s, .9s; transition-timing-function: cubic-bezier(.16,1,.3,1); }
+.here-card.reveal { transform: translateX(-110px) scale(.96); }
+.there-card.reveal { transform: translateX(110px) scale(.96); }
+.mode-card.reveal.is-visible { transform: none; }
+.modes-section { overflow-x: clip; } /* the cards start off to the sides: they must not widen the page */
+.gallery-item.reveal { --tilt: -4deg; transform: translateY(90px) scale(.9) rotate(var(--tilt)); transform-origin: 50% 100%;
+  transition: opacity .7s ease, transform 1s cubic-bezier(.16,1,.3,1); }
+.gallery-item.reveal:nth-child(even) { --tilt: 4deg; }
+.gallery-item.reveal.is-visible { transform: none; }
+/* The rest of the page, same idea (the headings beside a list come in from the left, the lists from the right):
+   "How it works" steps slide in one after another, the safety cards arrive left / middle / right along each row, the FAQ list slides in. */
+.how-section, .safety-section, .faq-section { overflow-x: clip; }
+.how-layout > .section-heading.reveal, .faq-layout > .section-heading.reveal { transform: translateX(-70px); transition-duration: .9s, .9s; transition-timing-function: cubic-bezier(.16,1,.3,1); }
+.step.reveal { transform: translateX(80px); transition-duration: .85s, .85s; transition-timing-function: cubic-bezier(.16,1,.3,1); }
+.accordion.reveal { transform: translateX(90px); transition-duration: .95s, .95s; transition-timing-function: cubic-bezier(.16,1,.3,1); }
+.safety-heading.reveal { transform: translateY(40px); transition-duration: .8s, .8s; transition-timing-function: cubic-bezier(.16,1,.3,1); }
+.safety-card.reveal { transform: translateX(-70px) scale(.95);
+  transition: opacity .8s ease, transform .95s cubic-bezier(.16,1,.3,1), background-color .22s ease, color .22s ease, border-color .22s ease; }
+.safety-card.reveal:nth-child(3n+2) { transform: translateY(70px) scale(.95); }
+.safety-card.reveal:nth-child(3n) { transform: translateX(70px) scale(.95); }
+.how-layout > .section-heading.reveal.is-visible, .faq-layout > .section-heading.reveal.is-visible, .step.reveal.is-visible, .accordion.reveal.is-visible,
+.safety-heading.reveal.is-visible, .safety-card.reveal.is-visible, .safety-card.reveal:nth-child(n).is-visible { transform: none; }
+@media (max-width: 700px) {
+  .here-card.reveal, .there-card.reveal { transform: translateY(60px) scale(.97); }
+  .mode-card.reveal.is-visible { transform: none; }
+  .how-layout > .section-heading.reveal, .faq-layout > .section-heading.reveal { transform: translateX(-40px); }
+  .step.reveal { transform: translateX(44px); }
+  .accordion.reveal { transform: translateY(50px); }
+  .safety-card.reveal, .safety-card.reveal:nth-child(3n+2), .safety-card.reveal:nth-child(3n) { transform: translateY(50px) scale(.95); }
+  .how-layout > .section-heading.reveal.is-visible, .faq-layout > .section-heading.reveal.is-visible, .step.reveal.is-visible, .accordion.reveal.is-visible,
+  .safety-card.reveal.is-visible, .safety-card.reveal:nth-child(n).is-visible { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .here-card.reveal, .there-card.reveal, .gallery-item.reveal, .step.reveal, .accordion.reveal, .safety-card.reveal, .safety-heading.reveal,
+  .how-layout > .section-heading.reveal, .faq-layout > .section-heading.reveal { opacity: 1; transform: none; }
+}
 @media (max-width: 900px) {
   .hero-inner { grid-template-columns: 1fr .8fr; gap: 20px; }
   .hero-visual { min-height: 520px; }
@@ -487,71 +526,35 @@ body.mode-there .how-section, body.mode-there .faq-section { background: var(--i
 .category-chip { min-height: 24px; padding: 0 8px; border-radius: 6px; font-size: 11px; font-weight: 500; letter-spacing: .01em; cursor: default; user-select: none; }
 @media (max-width: 700px) { .category-chip { min-height: 22px; padding: 0 7px; font-size: 10px; } }
 
-/* ===== Hero phone: the LAMIS welcome screen, built live and animated (main.js, "Hero phone").
-   Drawn at a real phone size (452 x 922, like the Motion film) and scaled by --k to fit. Colours follow the app's welcome
-   screen (frontend/mobile/src/app/(auth)/welcome.tsx): HERE forest with the terrace photo, THERE ivory with the coast. */
-.hp-wrap { --k: .6; position: relative; width: calc(452px * var(--k)); height: calc(922px * var(--k)); flex: none;
-  --hp-base: #112F2B; --hp-ink: #FFFFFF; --hp-word: #FFFFFF; --hp-dot: #9CB397; --hp-status: #FFFFFF; --hp-scrim: 1; }
-.hero.is-there .hp-wrap { --hp-base: #E9E5DD; --hp-ink: #000000; --hp-word: #082F27; --hp-dot: #859B7A; --hp-status: #111111; --hp-scrim: 0; }
-.hp-glow { position: absolute; left: -45%; right: -45%; top: -12%; bottom: -12%; z-index: -1; pointer-events: none;
+/* ===== Hero phones: the LAMIS welcome screen in front, the HERE (or THERE) screen leaning behind it, floating in a seamless 8 s loop
+   (main.js, "Hero phones"; the motion and pictures come from the two Motion films, HERE on forest, THERE on ivory).
+   Drawn at the film's size (979 x 1100) and scaled by --k to fit. */
+.hv { --k: .62; --hv-sh-a: .30; --hv-sh-b: .42; position: relative; width: calc(979px * var(--k)); height: calc(1100px * var(--k)); flex: none; }
+.hero.is-there .hv { --hv-sh-a: .14; --hv-sh-b: .24; }
+.hv-glow { position: absolute; left: -15%; right: -15%; top: -10%; bottom: -10%; z-index: -1; pointer-events: none;
   background: radial-gradient(closest-side, rgba(143,181,154,.22), rgba(143,181,154,0)); }
-.hero.is-there .hp-glow { background: radial-gradient(closest-side, rgba(255,255,255,.75), rgba(255,255,255,0)); }
-.hp-cam { position: absolute; left: 0; top: 0; width: 452px; height: 922px; transform: scale(var(--k)); transform-origin: 0 0; perspective: 2400px; perspective-origin: 50% 45%; }
-.hp-shadow { position: absolute; left: -34px; top: 889px; width: 520px; height: 70px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.34), rgba(0,0,0,0)); }
-.hero.is-there .hp-shadow { background: radial-gradient(closest-side, rgba(16,47,41,.24), rgba(16,47,41,0)); }
-.hp-phone { position: absolute; inset: 0; will-change: transform; }
-.hp-key { position: absolute; left: -4px; width: 6px; border-radius: 3px; background: #8A908E; }
-.hp-key-r { left: auto; right: -4px; }
-.hp-frame { position: absolute; inset: 0; border-radius: 76px; padding: 6px; background: linear-gradient(118deg, #D4D6D5 0%, #8A908E 22%, #1A2420 48%, #8A908E 70%, #D4D6D5 100%); box-shadow: 0 30px 60px rgba(0,0,0,.18), 0 8px 18px rgba(0,0,0,.14); }
-.hp-bezel { width: 100%; height: 100%; border-radius: 70px; padding: 12px; background: #0a0c0b; box-sizing: border-box; }
-.hp-screen { position: relative; width: 416px; height: 886px; border-radius: 58px; overflow: hidden; background: var(--hp-base); font-family: var(--font-body); -webkit-font-smoothing: antialiased; transition: background-color .22s ease; }
-.hp-photo { position: absolute; left: 0; top: 0; width: 416px; height: 450px; overflow: hidden; }
-.hp-img { position: absolute; left: -20px; top: 0; width: 456px; height: 450px; max-width: none; object-fit: cover; will-change: transform; }
-.hp-img-here { object-position: 50% 30%; }
-.hp-img-there { object-position: 50% 62%; display: none; }
-.hero.is-there .hp-img-here { display: none; }
-.hero.is-there .hp-img-there { display: block; }
-.hp-scrim { position: absolute; left: 0; right: 0; top: 0; height: 110px; background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,0)); opacity: var(--hp-scrim); }
-.hp-fade { position: absolute; left: 0; right: 0; top: 250px; height: 200px; background: linear-gradient(color-mix(in srgb, var(--hp-base) 0%, transparent), var(--hp-base) 92%); }
-.hp-base { position: absolute; left: 0; right: 0; top: 448px; bottom: 0; background: var(--hp-base); }
-.hp-time { position: absolute; left: 36px; top: 19px; color: var(--hp-status); font-size: 18px; font-weight: 600; }
-.hp-icons { position: absolute; right: 26px; top: 22px; width: 96px; height: 20px; fill: var(--hp-status); stroke: var(--hp-status); }
-.hp-icons rect, .hp-icons circle { stroke: none; }
-.hp-icons .hp-batt-box { fill: #34C759; }
-.hp-batt { position: absolute; right: 30px; top: 22px; width: 36px; height: 17px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11.5px; font-weight: 700; }
-.hp-island { position: absolute; left: 151px; top: 12px; width: 114px; height: 34px; border-radius: 17px; background: #050505; }
-.hp-island i { position: absolute; right: 12px; top: 10px; width: 14px; height: 14px; border-radius: 50%; background: #14203a; }
-.hp-mark { position: absolute; left: 26px; top: 396px; width: 230px; height: 76px; overflow: hidden; }
-.hp-mark-in { position: absolute; left: 0; top: 8px; width: 230px; height: 62px; }
-.hp-word { width: 213px; height: 62px; overflow: visible; }
-.hp-word-ink { fill: var(--hp-word); }
-.hp-dot { fill: var(--hp-dot); transform-box: fill-box; transform-origin: center; }
-.hp-tag { position: absolute; left: 28px; top: 476px; margin: 0; color: var(--hp-ink); font-size: 19.5px; font-weight: 400; white-space: nowrap; }
-.hp-tag span { display: inline-block; margin-right: .27em; }
-.hp-sheet { position: absolute; left: 0; right: 0; top: 536px; bottom: 0; background: #fff; border-radius: 42px 42px 0 0; }
-.hp-btn { position: absolute; left: 34px; right: 34px; height: 60px; border-radius: 30px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 500; overflow: hidden; box-sizing: border-box; }
-.hp-login { top: 36px; background: #102F29; color: #fff; }
-.hp-explore { top: 110px; background: #fff; color: #1A2420; border: 1.5px solid #E0E2E1; }
-.hp-shine { position: absolute; left: 0; top: -10px; width: 70px; height: 80px; opacity: 0; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.22), rgba(255,255,255,0)); }
-.hp-row { position: absolute; left: 34px; right: 34px; top: 206px; display: flex; align-items: center; gap: 12px; }
-.hp-row i { flex: 1; height: 1px; background: #E0E2E1; }
-.hp-row b { font-size: 13.5px; font-weight: 600; color: #102F29; }
-.hp-small { font-size: 13.5px; color: #7A817E; white-space: nowrap; }
-.hp-foot { position: absolute; left: 0; right: 0; top: 290px; text-align: center; }
-.hp-home { position: absolute; left: 138px; bottom: 10px; width: 140px; height: 5px; border-radius: 3px; background: #111; }
-.hp-glare { position: absolute; left: -200px; top: -100px; width: 260px; height: 1100px; opacity: 0; transform-origin: 0 0; pointer-events: none; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.16), rgba(255,255,255,0)); }
-@media (max-width: 900px) { .hp-wrap { --k: .55; } }
-@media (max-width: 700px) { .hp-wrap { --k: .52; margin: 0 auto; } }
-@media (max-width: 390px) { .hp-wrap { --k: .47; } }
-.hp-foot { left: 30px; right: 30px; white-space: normal; line-height: 1.35; }
-
-/* Hero phone, picture version (from the "Lamis Welcome Screen" film): the real welcome screen in its phone frame.
-   Shown in every mode and language; the built screen above stays hidden behind it. */
-.hp-shot { position: absolute; left: -10px; top: -9px; width: 472px; height: 940px; }
-.hp-shot img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 24px 40px rgba(0,0,0,.14)); }
-.hp-shot-glass { position: absolute; left: 26px; top: 20px; width: 422px; height: 900px; border-radius: 56px; overflow: hidden; }
-.hp-shot-btn { position: absolute; left: 26px; top: 556px; width: 370px; height: 62px; border-radius: 31px; overflow: hidden; }
-.hp-key, .hp-frame { visibility: hidden; }
+.hero.is-there .hv-glow { background: radial-gradient(closest-side, rgba(255,255,255,.75), rgba(255,255,255,0)); }
+.hv-cam { position: absolute; left: 0; top: 0; width: 979px; height: 1100px; transform: scale(var(--k)); transform-origin: 0 0; }
+.hv-sway { position: absolute; inset: 0; perspective: 2400px; perspective-origin: 384px 498px; will-change: transform; }
+.hv-bshadow { position: absolute; left: 304px; top: 972px; width: 500px; height: 56px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,var(--hv-sh-a)), rgba(0,0,0,0)); }
+.hv-back { position: absolute; left: 239px; top: 0; width: 740px; height: 1088px; max-width: none; display: block; will-change: transform; }
+.hv-back-there { display: none; }
+.hero.is-there .hv-back-here { display: none; }
+.hero.is-there .hv-back-there { display: block; }
+.hv-shadow { position: absolute; left: 0; top: 990px; width: 520px; height: 70px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,var(--hv-sh-b)), rgba(0,0,0,0)); }
+.hv-phone { position: absolute; left: 24px; top: 78px; width: 472px; height: 940px; will-change: transform; }
+.hv-front { position: absolute; left: 0; top: 0; width: 472px; height: 940px; max-width: none; display: block; filter: drop-shadow(0 24px 40px rgba(0,0,0,.18)); }
+.hv-glass { position: absolute; left: 26px; top: 20px; width: 422px; height: 900px; border-radius: 56px; overflow: hidden; }
+.hv-glare { position: absolute; left: -200px; top: -120px; width: 240px; height: 1200px; opacity: 0; transform-origin: 0 0; pointer-events: none; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.18), rgba(255,255,255,0)); }
+.hv-btn { position: absolute; left: 26px; top: 556px; width: 370px; height: 62px; border-radius: 31px; overflow: hidden; }
+.hv-shine { position: absolute; left: 0; top: -10px; width: 70px; height: 82px; opacity: 0; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.22), rgba(255,255,255,0)); }
+/* the "People, not profiles" note sits under the phones, not over the back phone's screen (on phones it follows the rule further down) */
+@media (min-width: 701px) { .hero-visual { padding-bottom: 64px; } .hero-visual .floating-note { right: 4%; bottom: 0; } }
+@media (max-width: 1300px) { .hv { --k: .56; } }
+@media (max-width: 1100px) { .hv { --k: .54; } }
+@media (max-width: 900px) { .hv { --k: .5; } }
+@media (max-width: 700px) { .hv { --k: .36; margin: 0 auto; } }
+@media (max-width: 390px) { .hv { --k: .32; } }
 
 /* Text reveal: text rises and fades in as it scrolls into view (main.js "Text reveal on scroll").
    Hidden only once the script is running (html.rt-on), so the text is never lost without it. */
@@ -595,7 +598,6 @@ body.mode-there .faq-plus { color: var(--forest); }
    "People, not profiles" note sits under the phone instead of covering its screen. */
 @media (max-width: 700px) {
   .hero-visual { min-height: 0; flex-direction: column; padding: 18px 0 8px; }
-  .hp-wrap { margin: 0 auto; }
   .floating-note { position: relative; right: auto; bottom: auto; margin: 22px auto 0; }
   .hero-bottom-note { margin-top: 26px; }
 }
@@ -623,3 +625,7 @@ body { font-size: clamp(15px, 0.9rem + 0.25vw, 17px); }
   .eyebrow, .location-pill, .category-chip, .step-number, .hero-bottom-note { font-size: 12px; }
   .benefit-list, .no-booking-note, .desktop-nav { font-size: 14px; }
 }
+
+/* category tags: no colour fills, just a dotted outline (light on the dark HERE card, dark on the ivory THERE card) */
+.mode-card .category-chip { background: transparent; border: 1.5px dotted currentColor; color: rgba(255,255,255,.85); }
+.there-card .category-chip { color: var(--forest); }

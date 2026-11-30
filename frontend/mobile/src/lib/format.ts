@@ -116,7 +116,10 @@ export function ago(iso: string) {
 }
 
 export const shortDate = (iso: string, tz?: string) => dateText(iso, { weekday: false, year: false }, tz);
-export const dateSpan = (a: string, b: string) => `${shortDate(a)}–${shortDate(b)} ${new Date(b).getFullYear()}`;
+/** A trip's days are calendar days, saved as noon UTC of the day picked (dayAtNoon), so they are written in UTC: the same day on every screen and phone. */
+export const dateSpan = (a: string, b: string) => `${shortDate(a, 'UTC')}–${shortDate(b, 'UTC')} ${new Date(b).getUTCFullYear()}`;
+/** The day picked (a local date from the calendar) as the instant saved for a trip or a poll: noon UTC of that calendar day. */
+export const dayAtNoon = (d: Date) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12));
 
 const SYMBOL: Record<string, string> = { EUR: '€', USD: '$', GBP: '£' };
 export const money = (n: number, cur: string) => `${SYMBOL[cur] ?? cur + ' '}${n.toLocaleString(localeTag())}`;

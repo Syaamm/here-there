@@ -394,3 +394,28 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .audit-t tr:hover > td, .staff-table tr:hover > td { background: transparent; }
   .audit-t tr.au-click:not(.au-detail-row):hover, .staff-table tr:hover { background: rgba(18, 48, 43, 0.025); }
 }
+
+/* Content on a tablet-sized window (701 - 1000px): the title and place get the whole row width and wrap instead of being cut to "Du…";
+   the time sits above them and the going bar, status and menu in one line below (the same stacking the phone already has) */
+@media (min-width: 701px) and (max-width: 1000px) {
+  .au-card { grid-template-columns: 120px minmax(0, 1fr); }
+  .ct-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 16px; min-height: 0; }
+  .ct-title, .ct-meta { white-space: normal; overflow: visible; text-overflow: clip; }
+  .ct-side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+  .ct-side > span:empty { display: none; }
+  .ct-side .chip { width: auto; padding: 4px 10px; }
+  .ct-side > :last-child { margin-left: auto; }
+  .ct-going { display: inline-grid; }
+}
+
+/* Reports: the list's footer (count, Previous, Next) and the detail's footer (reason, No action needed, Take action) are the same height, one line each
+   (the right one used to stack the reason above the buttons and was about 40px taller) */
+@media (min-width: 701px) {
+  .scroll-card > .table-foot, .split-list > .table-foot, .detail-foot.detail-decide, .detail-decide {
+    box-sizing: border-box; height: 64px !important; min-height: 64px !important; padding-top: 0 !important; padding-bottom: 0 !important; align-items: center;
+  }
+  .detail-decide { flex-wrap: nowrap; row-gap: 0; gap: 8px; }
+  .detail-decide > label { flex: 1 1 0; min-width: 120px; }
+  .detail-decide > .btn:first-of-type { margin-left: 0; }
+  .detail-decide input { min-height: 40px; }
+}

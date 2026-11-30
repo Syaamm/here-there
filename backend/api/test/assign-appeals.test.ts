@@ -64,8 +64,11 @@ describe('alerts about a report go to the app it came from', () => {
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal((await h.prisma.report.findUnique({ where: { id: r.body.id } })).product, 'there');
     assert.equal((await h.post(`/v1/admin/users/${target.id}/warn`, h.adminToken, { reason: 'Please keep the trip chat friendly', reportId: r.body.id })).status, 201);
-    assert.ok((await inbox(target.token, 'there')).includes('warning'), 'in THERE');
-    assert.ok(!(await inbox(target.token, 'here')).includes('warning'), 'not in HERE');
+    // a warning given on a report has no alert of its own: the report's decision is the one alert, and it follows the report's app
+    assert.ok(!(await inbox(target.token, 'there')).includes('warning'));
+    assert.equal((await h.post(`/v1/admin/reports/${r.body.id}/resolve`, h.adminToken, { status: 'resolved', resolution: 'Warned' })).status, 201);
+    assert.ok((await inbox(target.token, 'there')).includes('report_decision'), 'in THERE');
+    assert.ok(!(await inbox(target.token, 'here')).includes('report_decision'), 'not in HERE');
   });
 
   it('a report about a HERE activity is HERE whatever the app says, and its decision shows in HERE only', async () => {
@@ -84,8 +87,10 @@ describe('alerts about a report go to the app it came from', () => {
     const target = await h.verified('OldAppTarget');
     const r = await h.post('/v1/reports', by.token, { targetType: 'user', targetId: target.id, category: 'spam' });
     await h.post(`/v1/admin/users/${target.id}/warn`, h.adminToken, { reason: 'No spam in chats please', reportId: r.body.id });
-    assert.ok((await inbox(target.token, 'here')).includes('warning'));
-    assert.ok((await inbox(target.token, 'there')).includes('warning'));
+    assert.ok(!(await inbox(target.token, 'here')).includes('warning'), 'no alert of its own for a warning on a report');
+    await h.post(`/v1/admin/reports/${r.body.id}/resolve`, h.adminToken, { status: 'resolved', resolution: 'Warned' });
+    assert.ok((await inbox(target.token, 'here')).includes('report_decision'));
+    assert.ok((await inbox(target.token, 'there')).includes('report_decision'));
   });
 });
 
@@ -128,7 +133,8 @@ describe('appeals go to the staff who work on reports and always to the admins',
     const second = await h.staff('SecondStaff');
     const romeStaff = await h.staff('RomeOnly', { city: 'Rome' });
     const person = await h.verified('Appellant'); // home city Milan
-    assert.equal((await h.post(`/v1/admin/users/${person.id}/warn`, warner.token, { reason: 'Please keep the chat friendly.' })).status, 201);
+    const rep = await h.post('/v1/reports', (await h.verified('AppellantReporter')).token, { targetType: 'user', targetId: person.id, category: 'harassment', details: 'rude in chat' });
+    assert.equal((await h.post(`/v1/admin/users/${person.id}/warn`, warner.token, { reason: 'Please keep the chat friendly.', reportId: rep.body.id })).status, 201);
     const warning = await h.prisma.userWarning.findFirst({ where: { userId: person.id } });
 
     const before = (await alerts(h.adminToken, 'appeal_new')).length;
@@ -150,7 +156,8 @@ describe('appeals go to the staff who work on reports and always to the admins',
 
   it('lets an admin decide an appeal even of their own decision', async () => {
     const person = await h.verified('AdminWarned');
-    assert.equal((await h.post(`/v1/admin/users/${person.id}/warn`, h.adminToken, { reason: 'No selling in chats.' })).status, 201);
+    const rep = await h.post('/v1/reports', (await h.verified('AdminWarnedReporter')).token, { targetType: 'user', targetId: person.id, category: 'spam', details: 'selling' });
+    assert.equal((await h.post(`/v1/admin/users/${person.id}/warn`, h.adminToken, { reason: 'No selling in chats.', reportId: rep.body.id })).status, 201);
     const warning = await h.prisma.userWarning.findFirst({ where: { userId: person.id } });
     const made = await h.post('/v1/me/appeals', person.token, { kind: 'warning', targetId: warning.id, message: 'It was a free ticket.' });
     assert.equal(made.status, 201, JSON.stringify(made.body));

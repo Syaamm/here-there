@@ -209,13 +209,14 @@ export class ReliabilityService {
   }
 
   // ---------------------------------------------------------------- the host's notes: who did not come
+  /** A plan as the reliability rules see it. A trip ends when its last day is over: one ending on the 5th ends as the 6th begins (its dateEnd is the 5th). */
   private async plan(kind: Kind, id: string) {
     if (kind === 'activity') {
       const a = await this.prisma.activity.findUnique({ where: { id } });
       return a && { hostId: a.hostId, title: a.title, startsAt: a.startsAt, endsAt: a.endsAt, cancelled: a.status === 'cancelled' || a.status === 'draft' };
     }
     const t = await this.prisma.trip.findUnique({ where: { id } });
-    return t && { hostId: t.hostId, title: t.title, startsAt: t.dateStart, endsAt: t.dateEnd, cancelled: t.status === 'cancelled' || t.status === 'draft' };
+    return t && { hostId: t.hostId, title: t.title, startsAt: t.dateStart, endsAt: new Date(+t.dateEnd + 24 * 3600e3), cancelled: t.status === 'cancelled' || t.status === 'draft' };
   }
 
   private async attendees(kind: Kind, id: string) {

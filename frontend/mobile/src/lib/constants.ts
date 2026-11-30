@@ -51,6 +51,9 @@ export const REPORT_CATEGORIES: [string, string][] = [
   ['financial_solicitation', 'Asking for money'],
 ];
 
+/** What a report was about, in words the reported person reads (not the reporter's wording of the button). */
+export const reportedFor = (category: string): string => (category === 'immediate_danger' ? 'Immediate danger' : category === 'host_no_show' ? 'Host did not show up' : (REPORT_CATEGORIES.find(([k]) => k === category)?.[1] ?? category.replace(/_/g, ' ')));
+
 export const LANGUAGES = ['English', 'Italian', 'French', 'Spanish', 'German', 'Portuguese', 'Dutch', 'Arabic'];
 export const INTERESTS = ['coffee', 'culture', 'travel', 'running', 'food', 'music', 'art', 'hiking', 'photography', 'nightlife', 'sports', 'books', 'fitness', 'adventure'];
 /**

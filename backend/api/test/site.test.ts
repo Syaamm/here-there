@@ -32,15 +32,18 @@ const page = async (p: string, init?: RequestInit) => {
 };
 
 describe('the API serves the website it finds in build/site', () => {
-  it('shows the landing page at /, the app at /app/ and the admin console at /admin/, however the visitor got there', async () => {
+  it('shows the landing page at / and the admin console at /admin/, however the visitor got there, and no web app at /app', async () => {
     assert.match((await page('/')).text, /THE LANDING PAGE/);
     assert.match((await page('/privacy-policy.html')).text, /PRIVACY/);
-    assert.match((await page('/app/')).text, /THE APP/);
-    assert.match((await page('/app')).text, /THE APP/, 'without the slash it still ends up on the app');
+    // there is no web version of the app: /app is a 404 even when an old build left a folder behind
+    for (const p of ['/app', '/app/', '/app/activity/abc123']) {
+      const r = await page(p, { headers: { accept: 'text/html' } });
+      assert.equal(r.status, 404, `${p} must not be served`);
+      assert.doesNotMatch(r.text, /THE APP/);
+    }
     assert.match((await page('/admin/')).text, /THE ADMIN CONSOLE/);
     assert.match((await page('/admin')).text, /THE ADMIN CONSOLE/, 'without the slash it still ends up on the console');
-    // a screen of the app, or of the console, opened straight from a link or after a reload
-    assert.match((await page('/app/activity/abc123', { headers: { accept: 'text/html' } })).text, /THE APP/);
+    // a screen of the console opened straight from a link or after a reload
     assert.match((await page('/admin/users', { headers: { accept: 'text/html' } })).text, /THE ADMIN CONSOLE/);
   });
 
@@ -52,7 +55,6 @@ describe('the API serves the website it finds in build/site', () => {
     assert.equal(js.status, 200);
     assert.match(js.type, /javascript/);
     assert.match(js.cache, /immutable/);
-    assert.match((await page('/app/_expo/static/js/entry-abc123.js')).cache, /immutable/);
   });
 
   it('never hides the API: its own addresses and a missing file are answered by the API, not by a page', async () => {
@@ -67,7 +69,7 @@ describe('the API serves the website it finds in build/site', () => {
     assert.doesNotMatch(share.text, /THE APP/, 'a shared-link address belongs to the API');
     assert.equal((await page('/', { method: 'POST' })).status, 404, 'only reading is served as a page');
     const stray = await page('/no-such-page', { headers: { accept: 'text/html' } });
-    assert.equal(stray.status, 404, 'an unknown address is a 404: only /app/ and /admin/ fall back to their page');
+    assert.equal(stray.status, 404, 'an unknown address is a 404: only /admin/ falls back to its page');
     assert.doesNotMatch(stray.text, /THE (APP|LANDING PAGE)/);
   });
 });

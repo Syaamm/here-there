@@ -27,7 +27,7 @@ describe('proof photos with an appeal', () => {
   it('shrinks them to small webp, keeps them private, attaches up to three, and refuses re-use', async () => {
     const me = await h.verified('ProofMaker');
     const other = await h.verified('ProofNosy');
-    const warning = await h.prisma.userWarning.create({ data: { userId: me.id, reason: 'You did not show up', createdById: me.id } });
+    const warning = await h.prisma.userWarning.create({ data: { userId: me.id, reason: 'You did not show up', createdById: me.id, reportId: 'a-report-about-them' } });
 
     // stored small: webp, longest side 1280, a fraction of the original
     const original = await screenshot();

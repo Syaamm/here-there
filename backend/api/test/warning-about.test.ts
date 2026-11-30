@@ -25,11 +25,10 @@ describe('a warning says which activity it is about', () => {
     const rep = await h.post('/v1/reports', reporter.token, { targetType: 'activity', targetId: id, category: 'spam', details: 'host did not show' });
     assert.equal(rep.status, 201, JSON.stringify(rep.body));
     assert.equal((await h.post(`/v1/admin/users/${host.id}/warn`, h.adminToken, { reason: 'Please do not skip your own plans', reportId: rep.body.id })).status, 201);
-    const alert = await warningAlert(host.token);
-    assert.equal(alert.data.aboutType, 'activity');
-    assert.equal(alert.data.aboutId, id);
-    assert.equal(alert.data.aboutTitle, 'Sunday coffee walk');
-    assert.match(alert.body, /^Sunday coffee walk/);
+    // given on a report: no alert of its own (the report's decision is the one alert), but the warning still knows its plan
+    assert.equal(await warningAlert(host.token), undefined);
+    const stored = await h.prisma.userWarning.findFirst({ where: { userId: host.id } });
+    assert.deepEqual([stored.aboutType, stored.aboutId], ['activity', id]);
 
     // a warning with no report behind it is about no plan
     const plain = await h.verified('WarnedPlain');
