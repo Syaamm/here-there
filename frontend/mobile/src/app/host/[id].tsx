@@ -46,6 +46,9 @@ export default function HostReview() {
     if (e.type === 'notification' || e.type === 'alerts-changed' || e.type === 'ready') refresh();
   });
   const mutate = useAction(refresh);
+  // these two hooks sit above the early returns below: when they came after them, the first visit (still loading, then loaded) ran a different number of hooks and the screen went black
+  const [instant, setInstant] = useState<Record<string, string>>({});
+  useEffect(() => setInstant({}), [reqs.items]); // the server's own answer has arrived: it takes over
   const a = act.data;
 
   if (act.loading && !a)
@@ -67,8 +70,6 @@ export default function HostReview() {
   const send = (r: Req, decision: 'approve' | 'decline') => mutate.run(() => post(`/v1/activities/${id}/requests/${r.id}/decision`, { decision }));
   // Accept / Decline answer at once: the request shows its new state the moment it is tapped, while the server is told in the
   // background (no spinner, no waiting). If the server refuses, it goes back to how it was and the reason is shown above.
-  const [instant, setInstant] = useState<Record<string, string>>({});
-  useEffect(() => setInstant({}), [reqs.items]); // the server's own answer has arrived: it takes over
   const shown = (x: Req) => (instant[x.id] ? { ...x, state: instant[x.id] } : x);
   const decide = (x: Req, decision: 'approve' | 'decline') => {
     setInstant((m) => ({ ...m, [x.id]: decision === 'approve' ? 'approved' : 'declined' }));
