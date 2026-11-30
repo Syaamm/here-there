@@ -59,3 +59,40 @@
 
 /* a page opened from memory shows its dashboard cards and chart as they are (the dashboard animates in the first time only) */
 .page-body.from-cache *:not(.spinner):not(.skeleton i) { animation: none !important; }
+
+/* Sidebar items: on hover a soft pill sweeps in from the left behind the item, the item slides a few pixels to the right and its icon lifts a little.
+   (Only with motion allowed; with "reduce motion" the plain colour change from styles.css stays.) */
+@media (prefers-reduced-motion: no-preference) {
+  .side .nav { overflow: hidden; isolation: isolate; }
+  .side .nav > * { position: relative; z-index: 1; }
+  .side .nav::before { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: inherit; background: #1b4137; transform: scaleX(0.4); transform-origin: left center; opacity: 0; transition: transform 0.32s var(--mo-ease, cubic-bezier(0.22, 0.61, 0.36, 1)), opacity 0.2s ease; }
+  .side .nav:not(.active):hover { background: none; }
+  .side .nav:not(.active):hover::before, .side .nav:not(.active):focus-visible::before { transform: scaleX(1); opacity: 1; }
+  .side .nav > * { transition: transform 0.25s var(--mo-ease, cubic-bezier(0.22, 0.61, 0.36, 1)), opacity 0.15s ease; }
+  .side .nav:hover > .icon, .side .nav:focus-visible > .icon { transform: translateX(3px) scale(1.08); }
+  .side .nav:hover > .nav-label, .side .nav:focus-visible > .nav-label { transform: translateX(3px); }
+  .shell.collapsed .side .nav:hover > .nav-label { transform: none; }
+  .side .nav:active { transform: scale(0.98); }
+}
+
+/* Changing page: the whole page (heading, tabs and body) eases in, a short rise and fade, instead of the body popping in under a heading that
+   is already there. The list cards (Content, Audit log) then fade in once their rows are placed, so the jump to today's date is not seen. */
+@media (prefers-reduced-motion: no-preference) {
+  .main > .page { animation: mo-page 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) backwards; }
+  @keyframes mo-page { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .page-body > .au-scroll, .page-body > .ns-cols { animation: mo-in 0.35s ease-out 0.08s backwards; }
+}
+
+/* No fade: changing page now wipes the new page in from the left, like the underline drawing itself (a clip reveal with a short slide) */
+@media (prefers-reduced-motion: no-preference) {
+  .main > .page { animation: mo-wipe 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards; }
+  @keyframes mo-wipe { from { clip-path: inset(0 100% 0 0); transform: translateX(-18px); } to { clip-path: inset(0 -24px -24px -24px); transform: none; } }
+  .main > .page .page-body > :not(.skeleton):not(.banner), .page-body > .au-scroll, .page-body > .ns-cols { animation: none !important; }
+}
+
+/* Final: changing page slides the new page in from the right, fully visible the whole time (no fade, no wipe), like a native app moving to the next screen */
+@media (prefers-reduced-motion: no-preference) {
+  .main { overflow-x: clip; }
+  .main > .page { animation: mo-slide-page 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards; clip-path: none; }
+  @keyframes mo-slide-page { from { transform: translateX(56px); } to { transform: none; } }
+}

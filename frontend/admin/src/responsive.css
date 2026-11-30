@@ -454,3 +454,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .ns-cols > .ns-grid, .ns-cols > .ns-hosts-box { width: 100%; min-width: 0; align-self: stretch; }
   .ns-cols > .ns-grid > .ns-scroll.ns-box { width: 100%; }
 }
+
+/* Attendance (two cards side by side): the search bar is exactly as wide as the "People who did not come" card, and the Pending / Disputed /
+   Confirmed / Removed tabs start where the "Host did not come" card starts, the same way the Reports page lines up. */
+@media (min-width: 1101px) {
+  .page-body:has(> .ns-cols) > .toolbar.filterbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: center; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-search { flex: none; min-width: 0; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-start; min-width: 0; }
+}
