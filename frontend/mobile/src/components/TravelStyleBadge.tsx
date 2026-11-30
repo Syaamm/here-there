@@ -4,7 +4,7 @@ import { useT } from '@/lib/i18n';
 import { meetsThere } from '@/lib/travelStyle';
 import { useTheme } from '@/lib/theme';
 import { Text } from './ScaledText';
-
+
 import { sc, sp, sph } from '@/lib/scale';
 /**
  * How a trip's group gets there, as a label you notice at a glance, the same everywhere (cards, the trip page):
