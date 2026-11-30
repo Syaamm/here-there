@@ -1215,3 +1215,47 @@ input, textarea { text-overflow: ellipsis; }
   .toolbar.month-bar { display: flex; flex-wrap: wrap; }
   .toolbar.month-bar > :last-child { grid-column: auto; }
 }
+
+/* ---------------------------------------------------------------- QA fixes (30 Nov 2026) */
+/* Settings categories: Status and Edit are sized to their content, so they stay visible on a phone (the 720px table minimum hid them) */
+.col-fit { width: 1%; white-space: nowrap; }
+.set-panel .table-scroll table { min-width: 0; }
+@media (max-width: 700px) {
+  .set-panel th, .set-panel td { padding-left: 8px; padding-right: 8px; }
+}
+
+/* Staff: Edit and the bin stay in view when the table is wider than the screen (the last column sticks to the right edge) */
+@media (max-width: 900px) {
+  .staff-table th:last-child, .staff-table td.end { position: sticky; right: 0; z-index: 1; background: var(--surface); box-shadow: -8px 0 8px -8px rgba(18, 48, 43, 0.18); }
+  .staff-table thead th:last-child { z-index: 3; }
+}
+
+/* Audit log on a tablet or phone: the columns may shrink, so the expand button is never cut at the edge */
+@media (max-width: 900px) {
+  .audit-row { grid-template-columns: 90px minmax(0, 1fr) 40px; padding-left: 16px; padding-right: 16px; gap: 12px; }
+  .audit-row > * { min-width: 0; }
+}
+
+/* Reports detail, "Steps taken": the time stays on one line */
+ol.timeline > li, ul.timeline > li { grid-template-columns: max-content minmax(0, 1fr); }
+ol.timeline > li > .muted:first-child, ul.timeline > li > .muted:first-child { white-space: nowrap; }
+@media (max-width: 700px) { ol.timeline > li, ul.timeline > li { grid-template-columns: 1fr; } }
+
+/* small phones: the tab bar and the filter chips scroll sideways instead of being cut, and the table footer may wrap */
+.page-tabs { overflow-x: auto; scrollbar-width: none; }
+.page-tabs::-webkit-scrollbar { display: none; }
+.page-tabs .tab { flex: none; white-space: nowrap; }
+@media (max-width: 480px) {
+  .page-tabs { gap: 16px; }
+  .filterbar .fb-filters .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .filterbar .fb-filters .segmented::-webkit-scrollbar { display: none; }
+  .filterbar .fb-filters .seg { flex: none; white-space: nowrap; }
+  .table-foot { flex-wrap: wrap; padding-left: 12px; padding-right: 12px; }
+  .table-foot > .muted { white-space: normal; overflow: visible; text-overflow: clip; }
+  .scroll-card > .table-foot, .split-list > .table-foot { height: auto; min-height: 72px; padding-top: 8px; padding-bottom: 8px; }
+}
+
+/* a touch screen: icon buttons are at least 44px to tap (Settings lists keep their compact size on a mouse) */
+@media (pointer: coarse) {
+  .icon-btn, .set-panel .icon-btn { min-width: 44px; min-height: 44px; }
+}

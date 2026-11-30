@@ -232,10 +232,12 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
   const sections = allowed(session.role, session.permissions ?? []);
   const section = sections.find((s) => s.id === loc.section) ?? sections[0];
   const tab = section.tabs ? (section.tabs.find((t) => t.id === loc.tab) ?? section.tabs[0]).id : '';
+  // an address that is no page of the console at all (a typo, an old link): a "page not found" message, not a silent jump
+  const notFound = !SECTIONS.some((s) => s.id === loc.section);
   useEffect(() => {
     // an address this account may not open goes to its first page
-    if (scopeLoad.data && section.id !== loc.section) go(section.id, '', true);
-  }, [scopeLoad.data, section.id, loc.section]);
+    if (scopeLoad.data && section.id !== loc.section && !notFound) go(section.id, '', true);
+  }, [scopeLoad.data, section.id, loc.section, notFound]);
   useEffect(() => {
     setDrawer(false);
     mainRef.current?.focus({ preventScroll: true });
@@ -379,6 +381,14 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
   if (key === 'settings/integrations') body = <IntegrationsPage />;
   if (key === 'settings/security' && mfaData) body = <SecurityPage status={mfaData} onChanged={mfa.reload} />;
   if (key === 'audit/') body = <AuditPage openReport={openReport} />;
+  if (notFound)
+    body = (
+      <PageFrame title="Page not found" sub="This address is not a page of the console. It may have been mistyped or moved.">
+        <button type="button" className="btn primary" onClick={() => go(sections[0].id, '', true)}>
+          Go to {sections[0].label}
+        </button>
+      </PageFrame>
+    );
 
   // Settings has no tab bar: the cards are the way in, and HERE / THERE each hold their limit and categories on one page.
   const toSettings = (
@@ -440,7 +450,7 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
               {shown
                 .filter((s) => s.group === g)
                 .map((s) => (
-                  <button key={s.id} className={section.id === s.id ? 'nav active' : 'nav'} aria-current={section.id === s.id ? 'page' : undefined} title={collapsed ? s.label : undefined} onClick={() => nav(s.id)}>
+                  <button key={s.id} className={section.id === s.id && !notFound ? 'nav active' : 'nav'} aria-current={section.id === s.id && !notFound ? 'page' : undefined} title={collapsed ? s.label : undefined} onClick={() => nav(s.id)}>
                     <Icon name={s.icon} />
                     <span className="nav-label">{s.label}</span>
                     {!!count(s.id) && (
@@ -499,7 +509,7 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
           </div>
         </header>
         <main className="main" id="main" ref={mainRef} tabIndex={-1}>
-          {section.tabs ? (
+          {section.tabs && !notFound ? (
             // a section with tabs: its heading and tab bar are built once, only the page under them changes between tabs
             <PageFrame key={section.id} eyebrow={settingsFrame.eyebrow} title={settingsFrame.title} titleExtra={settingsFrame.extra} sub={settingsFrame.sub} tabs={tabs}>
               {body}
@@ -606,12 +616,12 @@ function Login({ onDone }: { onDone: (s: Session) => void }) {
         <div className="lg-form">
           <label className="lg-field">
             Email
-            <input type="email" autoComplete="username" placeholder="you@herethere.local" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input type="email" autoComplete="username" placeholder="you@herethere.local" required autoFocus value={email} onChange={(e) => (setEmail(e.target.value), setError(null))} />
           </label>
           <label className="lg-field">
             Password
             <span className="lg-pass">
-              <input type={showPw ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              <input type={showPw ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(e) => (setPassword(e.target.value), setError(null))} />
               <button type="button" className="lg-eye" onClick={() => setShowPw(!showPw)} aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw}>
                 {eye}
               </button>

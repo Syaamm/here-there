@@ -17,7 +17,7 @@ import { useAction } from '@/lib/hooks';
 import { LANGS, useLang, useT } from '@/lib/i18n';
 import { useCoach } from '@/lib/coach';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { enablePush, pushState, type PushState } from '@/lib/push';
+import { enablePush, pushState, testPush, type PushState } from '@/lib/push';
 import { TEXT_SIZES, sc, useTextSize, sp, sph } from '@/lib/scale';
 import { BTN } from '@/lib/buttons';
 import { useTheme } from '@/lib/theme';
@@ -30,6 +30,7 @@ export default function Settings() {
   const go = useGo();
   const { requestTour } = useCoach();
   const [push, setPush] = useState<PushState>('unsupported');
+  const [testing, setTesting] = useState(false);
   const act = useAction();
   const { size, setSize } = useTextSize();
   const { lang, setLang } = useLang();
@@ -108,7 +109,7 @@ export default function Settings() {
           icon="notifications-outline"
           title={t('Alerts on this device')}
           subtitle={push === 'granted' ? t('On · Open phone settings') : push === 'denied' ? t('Blocked · Open phone settings to allow') : push === 'unsupported' ? t('Not available here') : t('Off')}
-          last
+          last={Platform.OS === 'web'}
           // tapping the row opens this app's notification settings on the phone (sound, banners, lock screen, or allowing them again)
           onPress={push === 'unsupported' || Platform.OS === 'web' ? undefined : () => void Linking.openSettings()}
           right={
@@ -122,6 +123,20 @@ export default function Settings() {
             )
           }
         />
+        {Platform.OS === 'web' ? null : (
+          <AccountRow
+            icon="paper-plane-outline"
+            title={t('Send a test push')}
+            subtitle={testing ? t('Sending…') : t('Checks this phone and the server step by step')}
+            last
+            onPress={testing ? undefined : () => {
+              setTesting(true);
+              void testPush()
+                .then((report) => Alert.alert(t('Test push'), report))
+                .finally(() => setTesting(false));
+            }}
+          />
+        )}
       </RoundCard>
 
       <GroupLabel>{t('Language')}</GroupLabel>

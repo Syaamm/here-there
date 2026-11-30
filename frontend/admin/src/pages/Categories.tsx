@@ -6,6 +6,8 @@ import { askConfirm, Chip, Empty, ErrorBanner, Icon, Loading, Switch, useAction,
 type Kind = 'here' | 'there';
 type Category = { id: string; kind: Kind; key: string; label: string; emoji: string; color: string; imageUrl: string | null; position: number; active: boolean; uses: number };
 
+const NAME_MAX = 24; // the same longest name the server accepts
+
 const KINDS: { id: Kind; label: string; noun: string; use: string }[] = [
   { id: 'here', label: 'Activity', noun: 'activity', use: 'activities' },
   { id: 'there', label: 'Travel', noun: 'travel', use: 'trips' },
@@ -70,8 +72,8 @@ export function CategoriesPanel({ kind, limit }: { kind: Kind; limit?: ReactNode
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th style={{ width: 120 }}>Status</th>
-                  <th className="end" aria-label="Actions" style={{ width: 150 }} />
+                  <th className="col-fit">Status</th>
+                  <th className="end col-fit" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -182,7 +184,10 @@ function CategoryForm({ kind, category, busy, error, onClose, onRemove, onSave }
         </div>
         <label>
           Name
-          <input required minLength={2} maxLength={24} value={label} onChange={(e) => setLabel(e.target.value)} autoFocus />
+          <input required minLength={2} maxLength={NAME_MAX} value={label} onChange={(e) => setLabel(e.target.value)} autoFocus aria-describedby="cat-count" />
+          <span id="cat-count" className="muted small" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
+            {label.length}/{NAME_MAX} characters{label.length >= NAME_MAX ? ': that is the longest name allowed' : ''}
+          </span>
         </label>
         <div className="row end">
           {category && onRemove && category.uses === 0 && (
