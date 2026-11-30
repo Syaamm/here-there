@@ -420,7 +420,7 @@ function Chat({ id }: { id: string }) {
         void info.reload();
       }
     } finally {
-      setVoting(null);
+      setPollBusy(null); // the buttons stop spinning whether it worked or not
     }
   };
   // A vote changes only its own poll: the answer (the new counts and your vote) is put straight into that card, with no reload
@@ -432,7 +432,17 @@ function Chat({ id }: { id: string }) {
     setPollError(null);
     ownVoteAt.current = Date.now();
     try {
-      const r = await post<{ accept: number; reject: number; myVote: 'accept' | 'reject' }>(`/v1/polls/${pollId}/vote`, { vote: v });
+      type Voted = { accept: number; reject: number; myVote: 'accept' | 'reject' };
+      let r: Voted;
+      try {
+        r = await post<Voted>(`/v1/polls/${pollId}/vote`, { vote: v });
+      } catch (e) {
+        // the dates overlap another plan of this person: an answer is final, so they are asked first, and only "Accept anyway" records it
+        if (!(e instanceof ApiError && e.code === 'POLL_DATES_CLASH')) throw e;
+        const sure = await confirmAsync(t('These dates overlap another plan'), e.message, t('Accept anyway'));
+        if (!sure) return;
+        r = await post<Voted>(`/v1/polls/${pollId}/vote`, { vote: v, acknowledgeClash: true });
+      }
       patchCache<NonNullable<typeof msgs.data>>('chat:msgs', [id], (old) => ({ ...old, items: old.items.map((x) => (x.poll?.id === pollId ? { ...x, poll: { ...x.poll, accept: r.accept, reject: r.reject, myVote: r.myVote } } : x)) }));
     } catch (e) {
       if (isOutage(e)) showToast(t('Something went wrong. Please try again after some time.'), 'warn', 5000);
@@ -441,7 +451,7 @@ function Chat({ id }: { id: string }) {
         void msgs.reload(); // the poll may have changed under us (closed, or its dates passed): show it as it is now
       }
     } finally {
-      setPollBusy(null);
+      setVoting(null);
     }
   };
   const closePoll = async (pollId: string, adopt: boolean) => {
@@ -562,11 +572,25 @@ function Chat({ id }: { id: string }) {
   }, [focused, readyToRead, id, info.data?.scope]);
 
   const sending = useRef(false);
+  // The keyboard can still hand over letters typed in the instant of the tap (fast typing, a word it was fixing), as one more change that
+  // starts with the text just sent. Those are not new typing: the sent part is dropped, so the box stays empty (or keeps only what came after).
+  const lastSent = useRef<{ body: string; until: number } | null>(null);
+  const onType = (v: string) => {
+    const ls = lastSent.current;
+    if (ls && Date.now() < ls.until && v.startsWith(ls.body)) {
+      const rest = v.slice(ls.body.length).replace(/^\s+/, '');
+      setText(rest);
+      if (!rest) boxRef.current?.clear?.();
+      return;
+    }
+    setText(v);
+  };
   const submit = async () => {
     const body = text.trim();
     if (!body || sending.current) return; // a second tap before the screen redraws must not send it twice
     sending.current = true;
     stick.current = true;
+    lastSent.current = { body, until: Date.now() + 400 };
     // clear the box at once, on the phone's side too: if it waits for the server, letters typed meanwhile (or the keyboard's own
     // last word fix) land after the clear and the sent text comes back in the field
     const tall = body.includes('\n') || body.length > 36;
@@ -832,7 +856,7 @@ function Chat({ id }: { id: string }) {
               accessibilityLabel={t('Write a message')}
               value={text}
               onChangeText={(v) => {
-                setText(v);
+                onType(v);
                 if (send.error) send.setError(null); // the refusal was about the old text
               }}
               // the hint goes as soon as the field is active (keyboard up, cursor blinking), and comes back if it is left empty

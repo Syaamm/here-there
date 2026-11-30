@@ -40,6 +40,9 @@ const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { week
 /** Missed attendance: a host said a member did not attend. Disputed ones wait here for a decision. */
 export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: string, from?: string) => void }) {
   const [view, setView] = useState<View>('marked');
+  // all plans, only activities, or only trips (both lists below follow it)
+  const [kind, setKind] = useState<'all' | 'activity' | 'trip'>('all');
+  const kindQs = kind === 'all' ? '' : `&kind=${kind}`;
   const [q, setQ] = useState('');
   const [term, setTerm] = useState('');
   useEffect(() => {
@@ -47,8 +50,8 @@ export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: str
     return () => clearTimeout(t);
   }, [q]);
   const [pageNo, setPageNo] = useState(1);
-  useEffect(() => setPageNo(1), [view, term]);
-  const { data, error, loading, reload } = useLoad(() => get<{ items: Note[]; page?: number; pages?: number; total?: number }>(`/v1/admin/no-shows?limit=20&page=${pageNo}&state=${view}${term ? `&q=${encodeURIComponent(term)}` : ''}`), [view, pageNo, term], 10000);
+  useEffect(() => setPageNo(1), [view, term, kind]);
+  const { data, error, loading, reload } = useLoad(() => get<{ items: Note[]; page?: number; pages?: number; total?: number }>(`/v1/admin/no-shows?limit=20&page=${pageNo}&state=${view}${kindQs}${term ? `&q=${encodeURIComponent(term)}` : ''}`), [view, pageNo, term, kind], 10000);
   // older records come a page at a time ("Load more"), not only the first 50
   const act = useAction(() => reload());
   const mod = can.moderate(me.role);
@@ -56,10 +59,10 @@ export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: str
 
   // guests who say the host did not come: an ordinary report on the server, answered here instead of under Reports
   const [hostPage, setHostPage] = useState(1);
-  useEffect(() => setHostPage(1), [view, term]);
+  useEffect(() => setHostPage(1), [view, term, kind]);
   // the same four tabs for the host reports: waiting, with an open request for a review, confirmed (action taken), removed (no action needed)
   const hostStatus = { marked: 'waiting', disputed: 'disputed', upheld: 'resolved', overturned: 'dismissed' }[view];
-  const hostLoad = useLoad(() => get<{ items: HostReport[]; page?: number; pages?: number; total?: number }>(`/v1/admin/reports?status=waiting&category=host_no_show&limit=20&page=${hostPage}`.replace('status=waiting', `status=${hostStatus}`) + (term ? `&q=${encodeURIComponent(term)}` : '')), [hostPage, hostStatus, term], 8000);
+  const hostLoad = useLoad(() => get<{ items: HostReport[]; page?: number; pages?: number; total?: number }>(`/v1/admin/reports?status=waiting&category=host_no_show&limit=20&page=${hostPage}`.replace('status=waiting', `status=${hostStatus}`) + (term ? `&q=${encodeURIComponent(term)}` : '') + kindQs), [hostPage, hostStatus, term, kind], 8000);
   const hostReports = hostLoad.data?.items ?? [];
   const decideHost = async (h: HostReport, status: 'resolved' | 'dismissed') => {
     const note = await askText(status === 'resolved' ? 'Confirm: the host did not come' : 'The host was there', { label: 'Reason (they will be told)', confirm: status === 'resolved' ? 'Confirm' : 'Close' });
@@ -118,6 +121,7 @@ export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: str
   return (
     <Page fill title="Attendance">
       <FilterBar search={<Search label="Search attendance records" onEnter={() => setTerm(q.trim())} placeholder="Search a person or plan" value={q} onChange={setQ} />}>
+        <Segmented label="Activities or trips" value={kind} onChange={setKind} options={[{ id: 'all', label: 'All' }, { id: 'activity', label: 'Activities' }, { id: 'trip', label: 'Trips' }]} />
         <Segmented label="Which records" value={view} onChange={setView} options={VIEWS.map((v) => ({ id: v.id, label: v.label }))} />
       </FilterBar>
       <ErrorBanner message={error ?? act.error} />

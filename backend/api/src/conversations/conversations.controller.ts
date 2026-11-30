@@ -30,7 +30,8 @@ export const pollSchema = z
     dateEnd: z.coerce.date().optional(),
   })
   .refine((v) => !v.dateEnd || !!v.dateStart, { message: 'Add a start date too' });
-export const voteSchema = z.object({ vote: z.enum(['accept', 'reject']) });
+/** `acknowledgeClash`: the person has been told these dates overlap another plan of theirs and still accepts. */
+export const voteSchema = z.object({ vote: z.enum(['accept', 'reject']), acknowledgeClash: z.boolean().optional() });
 
 const DAY = 24 * 3600e3;
 // Dates are picked as the start of a day on someone's phone, so they are written on the day that person meant: in their time
@@ -348,7 +349,7 @@ export class ConversationsService {
 
   /** A member answers accept or reject. The answer is recorded once and is final. */
   async vote(me: User, pollId: string, body: unknown) {
-    const { vote } = parse(voteSchema, body);
+    const { vote, acknowledgeClash } = parse(voteSchema, body);
     const poll = await this.prisma.tripPoll.findUnique({ where: { id: pollId } });
     if (!poll) throw E.notFound('Poll');
     const conv = await this.prisma.conversation.findUnique({ where: { tripId: poll.tripId } });
@@ -357,6 +358,15 @@ export class ConversationsService {
     if (poll.state !== 'open') throw E.conflict('POLL_CLOSED', 'This poll is closed');
     // the answer is recorded once and is final: it cannot be switched afterwards
     if (await this.prisma.tripPollVote.findUnique({ where: { pollId_userId: { pollId, userId: me.id } } })) throw E.conflict('ALREADY_VOTED', 'You have already answered this poll, and an answer cannot be changed');
+    // An accept is final, so first say when these dates overlap another plan that holds this person. It is a warning, not a refusal:
+    // asking again with acknowledgeClash records the answer anyway (the organizer's own check, when the dates are adopted, is unchanged).
+    if (vote === 'accept' && poll.dateStart && poll.dateEnd && !acknowledgeClash) {
+      const holding = (await this.clash.find(me.id, ...tripWindow({ dateStart: poll.dateStart, dateEnd: poll.dateEnd }), { kind: 'trip', id: poll.tripId })).filter((x) => x.firm);
+      if (holding.length) {
+        const message = holding.length === 1 ? `You already have "${holding[0].title}" on those dates. Accept anyway?` : `You already have ${holding.length} plans on those dates. Accept anyway?`;
+        throw E.conflict('POLL_DATES_CLASH', message, { clashes: holding });
+      }
+    }
     try {
       await this.prisma.tripPollVote.create({ data: { pollId, userId: me.id, vote } });
     } catch {

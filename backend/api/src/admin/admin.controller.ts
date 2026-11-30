@@ -591,8 +591,8 @@ export class AdminController {
   @Staff(...ALL)
   @Perm('reports')
   @Get('reports')
-  async reports(@CurrentUser() actor: User, @Query('status') status?: string, @Query('category') category?: string, @Query('limit') limit?: string, @Query('cursor') cursor?: string, @Query('q') q?: string, @Query('who') who?: string, @Query('page') page?: string) {
-    return this.moderation.queue(status, category, new Date(), { limit, cursor, q, who, page });
+  async reports(@CurrentUser() actor: User, @Query('status') status?: string, @Query('category') category?: string, @Query('limit') limit?: string, @Query('cursor') cursor?: string, @Query('q') q?: string, @Query('who') who?: string, @Query('page') page?: string, @Query('kind') kind?: string) {
+    return this.moderation.queue(status, category, new Date(), { limit, cursor, q, who, page, kind });
   }
 
   /** One report with everything about it: what was reported, what the plan or message was, and both people's history with reports. */
