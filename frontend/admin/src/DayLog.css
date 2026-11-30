@@ -71,3 +71,15 @@
 .au-scroll { display: flex; flex-direction: column; }
 .au-scroll > * { flex: none; }
 .au-scroll > .au-more { margin-top: auto; position: sticky; bottom: 0; z-index: 3; background: var(--surface); }
+
+/* the day-log card (Content, Audit log) keeps its rounded corners, also at the top where the sticky heading sits and the bottom where the pager sits */
+.au-scroll { border-radius: var(--radius, 18px) !important; overflow-x: hidden; overflow-y: auto; isolation: isolate; clip-path: inset(0 round var(--radius, 18px)); }
+.au-scroll > .au-head { border-radius: var(--radius, 18px) var(--radius, 18px) 0 0; }
+.au-scroll > .au-more { border-radius: 0 0 var(--radius, 18px) var(--radius, 18px); }
+
+/* Expand all / Show more: no jitter while the rows open. The browser's scroll anchoring kept re-correcting the scroll position on every frame
+   of the height animation (and smooth scrolling made each correction visible), so it is switched off here, and the clip-path above (which
+   repainted the whole card each frame) is dropped in favour of the plain rounded corners. */
+.au-scroll { overflow-anchor: none; scroll-behavior: auto; clip-path: none; }
+.au-extra { will-change: grid-template-rows; }
+.au-extra-inner { contain: paint; }

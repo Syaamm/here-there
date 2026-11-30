@@ -53,7 +53,7 @@ export interface ApiRoutes {
   "DELETE /v1/admin/integrations/{id}": { errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "UNAUTHENTICATED" };
   "PATCH /v1/admin/integrations/{id}": { body: { name?: string; description?: string; values?: Record<string, string>; active?: boolean }; errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTEGRATION_FIELD" | "INTEGRATION_SIMULATED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "UNAUTHENTICATED" | "VALIDATION_FAILED" };
   "GET /v1/admin/messages/{id}": { errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "UNAUTHENTICATED" };
-  "POST /v1/admin/messages/{id}/remove": { body: { reason: string }; errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "UNAUTHENTICATED" | "VALIDATION_FAILED" };
+  "POST /v1/admin/messages/{id}/remove": { body: { reason: string; reportId?: string }; errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "UNAUTHENTICATED" | "VALIDATION_FAILED" };
   "POST /v1/admin/messages/{id}/restore": { errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "UNAUTHENTICATED" };
   "GET /v1/admin/no-shows": { query: { state?: string; limit?: string; cursor?: string }; errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "UNAUTHENTICATED" | "VALIDATION_FAILED" };
   "POST /v1/admin/no-shows/{markId}/decision": { body: { decision: "uphold" | "overturn"; note: string }; errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "UNAUTHENTICATED" | "VALIDATION_FAILED" };
@@ -162,6 +162,8 @@ export interface ApiRoutes {
   "GET /v1/me/reliability": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "RATE_LIMITED" | "UNAUTHENTICATED" };
   "GET /v1/me/reports": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "RATE_LIMITED" | "UNAUTHENTICATED" };
   "GET /v1/me/reports-about-me": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "RATE_LIMITED" | "UNAUTHENTICATED" };
+  "GET /v1/me/reports-about-me/{id}": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "RATE_LIMITED" | "UNAUTHENTICATED" };
+  "GET /v1/me/reports/{id}": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "RATE_LIMITED" | "UNAUTHENTICATED" };
   "GET /v1/me/sessions": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "RATE_LIMITED" | "UNAUTHENTICATED" };
   "POST /v1/me/sessions/logout-all": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "RATE_LIMITED" | "UNAUTHENTICATED" };
   "DELETE /v1/me/travel-match": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "RATE_LIMITED" | "UNAUTHENTICATED" };
@@ -180,7 +182,7 @@ export interface ApiRoutes {
   "GET /v1/openapi.json": { errors: "INTERNAL_ERROR" };
   "GET /v1/places/reverse": { query: { lat: number; lng: number }; errors: "INTERNAL_ERROR" | "PLACES_UNAVAILABLE" | "RATE_LIMITED" | "VALIDATION_FAILED" };
   "GET /v1/places/search": { query: { q: string; kind?: "place" | "area" | "city" | "destination" | "venue"; lat?: number; lng?: number; city?: string }; errors: "INTERNAL_ERROR" | "PLACES_UNAVAILABLE" | "RATE_LIMITED" | "VALIDATION_FAILED" };
-  "POST /v1/polls/{pollId}/close": { body: { adopt?: boolean }; errors: "ACCOUNT_SUSPENDED" | "DATE_CHANGES_USED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "NOT_ORGANIZER" | "NO_DATES" | "POLL_CLOSED" | "RATE_LIMITED" | "TRIP_STARTED" | "UNAUTHENTICATED" | "VALIDATION_FAILED" | "VERIFICATION_REQUIRED" };
+  "POST /v1/polls/{pollId}/close": { body: { adopt?: boolean; timeZone?: string }; errors: "ACCOUNT_SUSPENDED" | "DATE_CHANGES_USED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "NOT_ORGANIZER" | "NO_DATES" | "POLL_CLOSED" | "RATE_LIMITED" | "TRIP_STARTED" | "UNAUTHENTICATED" | "VALIDATION_FAILED" | "VERIFICATION_REQUIRED" };
   "POST /v1/polls/{pollId}/vote": { body: { vote: "accept" | "reject" }; errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_A_MEMBER" | "NOT_FOUND" | "POLL_CLOSED" | "RATE_LIMITED" | "UNAUTHENTICATED" | "VALIDATION_FAILED" | "VERIFICATION_REQUIRED" };
   "GET /v1/proofs/{id}": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "RATE_LIMITED" | "UNAUTHENTICATED" };
   "GET /v1/push/config": { errors: "ACCOUNT_SUSPENDED" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "RATE_LIMITED" | "UNAUTHENTICATED" };

@@ -1,11 +1,13 @@
 import { API_URL } from './api';
 
 /**
- * Shared links. A shared activity is `<site>/a/<id>` and a shared trip `<site>/t/<id>`. The site is our own domain in a real
- * build (EXPO_PUBLIC_SHARE_URL); until there is one it is the API's own address, which serves the same pages.
+ * Shared links. A shared activity is `<site>/a/<id>` and a shared trip `<site>/t/<id>`: a normal https link, so every messenger
+ * makes it tappable. The site is our own domain in a real build (EXPO_PUBLIC_SHARE_URL); until there is one it is the API's own
+ * address, which serves the same pages.
  *
- * Where the app is installed the phone opens the app on such a link; where it is not, the page sends the person to the App
- * Store or Google Play (see the API's share page).
+ * Where the app is installed and the server publishes its two /.well-known files, the phone opens the app straight from the
+ * link (the "Open in LAMIS?" prompt, no web page). Otherwise the link opens the API's share page, which has an "I have the app:
+ * open it" button and the store links. The app also understands `herethere://a/<id>` (see linkTarget below).
  */
 const SITE = (process.env.EXPO_PUBLIC_SHARE_URL || API_URL).replace(/\/+$/, '');
 

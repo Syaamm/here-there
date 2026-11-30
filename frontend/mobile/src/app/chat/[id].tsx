@@ -16,7 +16,7 @@ import { Avatar, Banner, Btn, Empty, ErrorBanner, Field, Screen, Sheet, Txt, use
 import { ApiError, get, post, type ConversationRef, type GroupInfo, type Notif, type Trip } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { confirmAsync } from '@/lib/confirm';
-import { dateSpan, dayLabel, hhmm, isoDay, parseDay } from '@/lib/format';
+import { dateSpan, dayAtNoon, dayLabel, hhmm, isoDay, parseDay } from '@/lib/format';
 import { keyboardGap, useKeyboardOverlap, keyboardTaps } from '@/lib/keyboard';
 import { cursorDeps, errMsg, isOutage, patchCache, useAction, useLoad } from '@/lib/hooks';
 import { showToast } from '@/lib/toast';
@@ -390,7 +390,7 @@ function Chat({ id }: { id: string }) {
   const badRange = !!pFrom && !!pTo && pTo < pFrom; // From moved past To: To is kept, but must be changed before posting
   const pollErr = null as string | null;
   const createPoll = async () => {
-    const r = await plan.run(() => post(`/v1/conversations/${id}/polls`, { title: pollTitle.trim(), ...(pFrom && { dateStart: pFrom.toISOString(), dateEnd: (pTo ?? pFrom).toISOString() }) }));
+    const r = await plan.run(() => post(`/v1/conversations/${id}/polls`, { title: pollTitle.trim(), ...(pFrom && { dateStart: dayAtNoon(pFrom).toISOString(), dateEnd: dayAtNoon(pTo ?? pFrom).toISOString() }) }));
     if (r) {
       stick.current = true;
       setAdding(null);
@@ -452,7 +452,7 @@ function Chat({ id }: { id: string }) {
       const warning = left != null ? t("The trip's dates change right away, for everyone, and every member is told. A trip's dates can only be changed {max} times in all: you have {left} left, and {after} after this one.", { max, left, after: Math.max(0, left - 1) }) : t("The trip's dates change right away, for everyone, and every member is told.");
       if (!(await confirmAsync(t('Use these dates?'), warning, t('Use dates')))) return;
     }
-    void pollAction(pollId, () => post(`/v1/polls/${pollId}/close`, { adopt }));
+    void pollAction(pollId, () => post(`/v1/polls/${pollId}/close`, { adopt, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
   };
   const confirmAct = useAction(() => {
     void msgs.reload();
@@ -836,7 +836,7 @@ function Chat({ id }: { id: string }) {
                 if (send.error) send.setError(null); // the refusal was about the old text
               }}
               // the hint goes as soon as the field is active (keyboard up, cursor blinking), and comes back if it is left empty
-              placeholder={composerFocused ? '' : t('Say something to the group…')}
+              placeholder={composerFocused ? '' : t('Say something…')}
               placeholderTextColor={c.placeholder}
               onFocus={() => setComposerFocused(true)}
               onBlur={() => setComposerFocused(false)}

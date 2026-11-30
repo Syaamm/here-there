@@ -305,7 +305,7 @@ export default function TripDetail() {
           <View style={{ gap: sp(10) }}>
             <Btn title={t('Trip plan')} variant="secondary" onPress={() => go(`/trip-plan/${id}`)} />
             {/* once the trip is over, only someone who said "Yes, I went" is asked about the organizer; "No" puts them straight into the Did not attend list */}
-            {trip.isMember && !trip.isHost && trip.status !== 'cancelled' && (!over || trip.myAttendance === 'attended') && hostNoShowOpen(trip.dateStart, trip.dateEnd) ? (noShow === 'sent' || noShow === 'confirm' ? <Txt variant="small" style={{ textAlign: 'center' }}>{t('You told us the host did not show up')}</Txt> : <Btn title={t('Host did not show up')} variant="secondary" onPress={() => setNoShow('open')} />) : null}
+            {trip.isMember && !trip.isHost && trip.status !== 'cancelled' && (!over || trip.myAttendance === 'attended') && hostNoShowOpen(trip.dateStart, new Date(+new Date(trip.dateEnd) + 24 * 3600e3).toISOString()) ? (noShow === 'sent' || noShow === 'confirm' ? <Txt variant="small" style={{ textAlign: 'center' }}>{t('You told us the host did not show up')}</Txt> : <Btn title={t('Host did not show up')} variant="secondary" onPress={() => setNoShow('open')} />) : null}
             {canLeave ? <Btn title={t('Leave trip')} variant="secondary" loading={act.busy} onPress={async () => (await confirmAsync(t('Leave this trip?'), undefined, t('Leave'))) && void act.run(() => post(`/v1/trips/${id}/leave`))} /> : null}
           </View>
         ) : app && app.state === 'pending' ? (

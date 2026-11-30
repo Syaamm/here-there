@@ -1,5 +1,5 @@
-// Where every "Get the app" button goes: the web version of the app, served at /app/ next to this page.
-const APP_URL = "/app/";
+// Where every "Get the app" button goes: down to the store badges (there is no web version of the app any more).
+const APP_URL = "#get-the-app";
 
 const COPY = {
   en: {
@@ -28,8 +28,8 @@ const COPY = {
     "safety.c5.title":"Fair if plans go wrong","safety.c5.text":"Hosts can mark no-shows, and people can dispute a no-show mark.",
     "safety.c6.title":"Buddies stay between you","safety.c6.text":"Mutual follows are visible only to the two people involved.",
     "inside.eyebrow":"A LOOK AROUND","inside.title":"A little peek inside.","inside.subtitle":"From the first hello to the details that bring a group together.",
-    "gallery.feed.caption":"The HERE feed","gallery.detail.caption":"An activity detail","gallery.trips.caption":"The THERE trip list","gallery.welcome.caption":"The welcome screen",
-    "alt.hereFeed":"The LAMIS HERE feed: plans happening in Milan","alt.thereFeed":"The LAMIS THERE feed: trips leaving from Milan","alt.activity":"An activity page with the host’s reliability and a Request to join button","alt.welcome":"The LAMIS welcome screen: Be here. Go there.",
+    "gallery.feed.caption":"The HERE feed","gallery.detail.caption":"An activity detail","gallery.trips.caption":"The THERE trip list","gallery.going.caption":"Who’s going","gallery.trip.caption":"A trip detail","gallery.tripGoing.caption":"Trip members and plan","gallery.profile.caption":"A profile","gallery.welcome.caption":"The welcome screen",
+    "alt.hereFeed":"The LAMIS HERE feed: plans happening in Milan","alt.thereFeed":"The LAMIS THERE feed: trips leaving from Milan","alt.activity":"An activity page with its host, place, time, who is going and an Open group chat button","alt.going":"An activity page showing who is going, the open places and a You’re going message","alt.trip":"A trip page with its organizer, destination, dates and an Open group chat button","alt.tripGoing":"A trip page showing the dates, budget estimate, who is going and the trip plan","alt.profile":"A LAMIS profile with hosted and joined counts, friends, followers, reliability and interests","alt.welcome":"The LAMIS welcome screen: Be here. Go there.",
     "faq.eyebrow":"GOOD TO KNOW","faq.title":"A few things<br>you might be wondering.","faq.subtitle":"Still curious? Say hello and ask us.","faq.contact":"Contact us ↗",
     "faq.q1":"Is it free?","faq.a1":"LAMIS helps people connect around plans and trips. Pricing details have not been announced yet.",
     "faq.q2":"Do you handle bookings or payments?","faq.a2":"No. A trip is always a proposal, never a booking. LAMIS never handles money.",
@@ -64,8 +64,8 @@ const COPY = {
     "safety.c5.title":"Equità quando qualcosa va storto","safety.c5.text":"Gli host possono segnalare le assenze e le persone possono contestare una segnalazione.",
     "safety.c6.title":"I buddy restano tra voi","safety.c6.text":"Le connessioni reciproche sono visibili solo alle due persone coinvolte.",
     "inside.eyebrow":"UNO SGUARDO ALL'INTERNO","inside.title":"Dai un'occhiata.","inside.subtitle":"Dal primo saluto ai dettagli che uniscono un gruppo.",
-    "gallery.feed.caption":"Il feed HERE","gallery.detail.caption":"Dettaglio di un’attività","gallery.trips.caption":"La lista dei viaggi THERE","gallery.welcome.caption":"La schermata di benvenuto",
-    "alt.hereFeed":"Il feed HERE di LAMIS: piani a Milano","alt.thereFeed":"Il feed THERE di LAMIS: viaggi in partenza da Milano","alt.activity":"La pagina di un’attività con l’affidabilità dell’host e il pulsante Richiedi di partecipare","alt.welcome":"La schermata di benvenuto di LAMIS: Sii qui. Vai là.",
+    "gallery.feed.caption":"Il feed HERE","gallery.detail.caption":"Dettaglio di un’attività","gallery.trips.caption":"La lista dei viaggi THERE","gallery.going.caption":"Chi partecipa","gallery.trip.caption":"Dettaglio di un viaggio","gallery.tripGoing.caption":"Chi viaggia e il piano","gallery.profile.caption":"Un profilo","gallery.welcome.caption":"La schermata di benvenuto",
+    "alt.hereFeed":"Il feed HERE di LAMIS: piani a Milano","alt.thereFeed":"Il feed THERE di LAMIS: viaggi in partenza da Milano","alt.activity":"La pagina di un’attività con host, luogo, orario, chi partecipa e il pulsante Apri la chat di gruppo","alt.going":"La pagina di un’attività con chi partecipa, i posti liberi e il messaggio Partecipi","alt.trip":"La pagina di un viaggio con organizzatore, destinazione, date e il pulsante Apri la chat di gruppo","alt.tripGoing":"La pagina di un viaggio con date, stima del budget, chi partecipa e il piano del viaggio","alt.profile":"Un profilo LAMIS con attività organizzate e partecipate, amici, follower, affidabilità e interessi","alt.welcome":"La schermata di benvenuto di LAMIS: Sii qui. Vai là.",
     "faq.eyebrow":"DA SAPERE","faq.title":"Forse ti stai<br>chiedendo alcune cose.","faq.subtitle":"Hai ancora domande? Scrivici.","faq.contact":"Contattaci ↗",
     "faq.q1":"È gratis?","faq.a1":"LAMIS aiuta le persone a incontrarsi attraverso piani e viaggi. I dettagli sui prezzi non sono ancora stati annunciati.",
     "faq.q2":"Gestite prenotazioni o pagamenti?","faq.a2":"No. Un viaggio è sempre una proposta, mai una prenotazione. LAMIS non gestisce mai denaro.",
@@ -102,8 +102,6 @@ function setMode(mode) {
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
     });
-    // the hero phone builds its welcome screen again, in the new mode's look (see "Hero phone" below)
-    heroPhone.rebuild();
     hero.classList.remove("is-transitioning");
   }, 130);
 }
@@ -188,7 +186,10 @@ if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-mot
     entries.forEach(entry => {
       if (entry.isIntersecting) {
         const siblings = [...entry.target.parentElement.querySelectorAll(":scope > .reveal")];
-        entry.target.style.transitionDelay = `${Math.max(0, siblings.indexOf(entry.target)) * 50}ms`;
+        const at = Math.max(0, siblings.indexOf(entry.target));
+        // the app screens land one after another along their own row (not all eight in a long chain); everything else keeps the short stagger
+        const cols = entry.target.matches(".gallery-item, .safety-card") ? getComputedStyle(entry.target.parentElement).gridTemplateColumns.split(" ").length : 0;
+        entry.target.style.transitionDelay = cols ? `${(at % cols) * 130}ms` : entry.target.matches(".step") ? `${at * 140}ms` : `${at * 50}ms`;
         entry.target.classList.add("is-visible");
         observer.unobserve(entry.target);
       }
@@ -206,8 +207,8 @@ if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-mot
 (() => {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce || !("IntersectionObserver" in window)) return;
-  const picks = "main section:not(.hero) :is(.eyebrow, h2, h3, p, .text-link, .faq-item, .mode-kicker), .site-footer :is(.footer-links a, .footer-bottom > span, .powered-by)";
-  const skip = ".phone, .phone-gallery-frame, .hp-wrap, [aria-hidden='true'], .faq-answer, .faq-item h3";
+  const picks = "main section:not(.hero) :is(.eyebrow, h2, h3, p, .text-link, .faq-item, .mode-kicker), .site-footer :is(.footer-links a, .footer-bottom > span)"; // the "Powered by" line is left out on purpose: it sits at the very end of the page, inside the observer's bottom margin, and would never appear
+  const skip = ".phone, .phone-gallery-frame, .hv, [aria-hidden='true'], .faq-answer, .faq-item h3";
   const items = [...document.querySelectorAll(picks)].filter(el => !el.closest(skip) && !el.parentElement.closest(".rt"));
   items.forEach(el => el.classList.add("rt"));
   const observer = new IntersectionObserver(entries => {
@@ -234,54 +235,47 @@ document.querySelectorAll(".hero-photo").forEach(panel => {
   probe.src = match[1];
 });
 
-// ===== Hero phone =====
-// The LAMIS welcome screen, built live (markup: .hp-wrap in index.html; styles: "Hero phone" in styles.css). The motion follows
-// the Motion film it came from ("Lamis Welcome Screen"): the finished screen floats and turns gently in a seamless 8 s loop,
-// a soft light crosses the glass and the Log in button catches a glint once per loop.
-const heroPhone = (() => {
-  const wrap = document.querySelector(".hp-wrap");
-  if (!wrap) return { rebuild() {} };
+// ===== Hero phones =====
+// The LAMIS welcome screen floats in front, with the HERE (or THERE) screen leaning behind it (markup: .hv in index.html; styles: "Hero phones"
+// in styles.css). The motion follows the two Motion films it came from: everything floats and turns gently in a seamless 8 s loop, a soft
+// light crosses the glass and the Log in button catches a glint once per loop. The back phone follows the HERE | THERE switch through CSS.
+(() => {
+  const wrap = document.querySelector(".hv");
+  if (!wrap) return;
   const $ = (s) => wrap.querySelector(s);
-  const el = { phone: $(".hp-phone"), shadow: $(".hp-shadow"), photo: () => wrap.querySelector(hero.classList.contains("is-there") ? ".hp-img-there" : ".hp-img-here"),
-    mark: $(".hp-mark-in"), dot: $(".hp-dot"), tag: $(".hp-tag"), sheet: $(".hp-sheet"), login: $(".hp-login"), explore: $(".hp-explore"),
-    row: $(".hp-row"), foot: $(".hp-foot"), shine: wrap.querySelectorAll(".hp-shine"), glare: wrap.querySelectorAll(".hp-glare") };
+  const el = { sway: $(".hv-sway"), halo: $(".hv-glow"), shadow: $(".hv-shadow"), bshadow: $(".hv-bshadow"), phone: $(".hv-phone"),
+    backs: wrap.querySelectorAll(".hv-back"), glare: $(".hv-glare"), shine: $(".hv-shine") };
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   const seg = (t, a, b) => clamp01((t - a) / (b - a));
   const lerp = (a, b, p) => a + (b - a) * p;
   const eio = (p) => (p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let words = [], start = performance.now(), raf = 0, visible = true;
-
-  function splitTag() {
-    // the sentence as written: read it fresh when it is plain text (first time, or after a language switch put new text in),
-    // otherwise reuse the saved one (the word pieces have no spaces between them)
-    if (!el.tag.querySelector("span")) el.tag.dataset.text = el.tag.textContent.trim();
-    const text = el.tag.dataset.text || "";
-    el.tag.innerHTML = text.split(/\s+/).map((w) => "<span>" + w.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])) + "</span>").join("");
-    words = [...el.tag.children];
-  }
-  const glow = wrap.querySelector(".hp-glow");
+  let start = performance.now(), raf = 0, visible = true;
 
   function render(t) {
     // A seamless 8 s loop: every motion is a sine whose period divides 8, so second 8 matches second 0.
-    const L = 8, p = (t % L) / L, lt = t % L, TAU = Math.PI * 2;
+    const L = 8, lt = t % L, p = lt / L, TAU = Math.PI * 2;
     const a = Math.sin(TAU * p), b = Math.sin(TAU * p * 2), c = Math.cos(TAU * p);
-    // the camera breathes very slightly; the phone floats: two gentle bobs and one slow turn per loop
-    const s = 1.012 + 0.008 * c, y = -12 * b;
-    const ry = -8 + 7 * a, rx = 4 + 1.2 * b, rz = -1.2 + 1.0 * c;
-    el.phone.style.transform = "scale(" + s.toFixed(4) + ") translateY(" + y.toFixed(2) + "px) rotateX(" + rx.toFixed(2) + "deg) rotateY(" + ry.toFixed(2) + "deg) rotateZ(" + rz.toFixed(2) + "deg)";
+    el.sway.style.transform = "scale(" + (1.012 + 0.008 * c).toFixed(4) + ")";
+    el.halo.style.opacity = (0.88 + 0.12 * b).toFixed(3);
+    // the back phone, leaning right, bobs a beat behind the front one
+    const ba = Math.sin(TAU * p + 1.1), bb = Math.sin(TAU * p * 2 + 1.1);
+    const backT = "translate(" + (5 * ba).toFixed(2) + "px," + (-10 * bb).toFixed(2) + "px)";
+    el.backs.forEach((img) => (img.style.transform = backT));
+    el.bshadow.style.opacity = (0.8 + 0.12 * bb).toFixed(3);
+    el.bshadow.style.transform = "translateX(" + (8 * ba).toFixed(1) + "px)";
+    // the front phone floats: two gentle bobs and one slow turn per loop
+    const y = -12 * b, ry = -8 + 7 * a, rx = 4 + 1.2 * b, rz = -1.2 + 1.0 * c;
+    el.phone.style.transform = "translateY(" + y.toFixed(2) + "px) rotateX(" + rx.toFixed(2) + "deg) rotateY(" + ry.toFixed(2) + "deg) rotateZ(" + rz.toFixed(2) + "deg)";
     el.shadow.style.opacity = (0.82 + 0.12 * b).toFixed(3);
     el.shadow.style.transform = "translateX(" + (-10 * a).toFixed(1) + "px) scale(" + (1 + 0.05 * b).toFixed(3) + ", 1)";
-    if (glow) glow.style.opacity = (0.88 + 0.12 * b).toFixed(3);
-    // the photo drifts a touch, like a live moment
-    el.photo().style.transform = "translate(" + (-6 * a).toFixed(1) + "px," + (3 * c).toFixed(1) + "px) scale(" + (1.05 + 0.015 * c).toFixed(4) + ")";
-    // light glides across the glass as the phone turns toward it, then the Log in button catches a glint
+    // light glides across the glass, then the Log in button catches a glint
     const gl = seg(lt, 1.2, 3.6);
-    const glO = (Math.sin(gl * Math.PI) * 0.9).toFixed(3), glT = "translateX(" + lerp(-120, 720, eio(gl)).toFixed(1) + "px) rotate(18deg)";
-    el.glare.forEach((g) => { g.style.opacity = glO; g.style.transform = glT; });
+    el.glare.style.opacity = (Math.sin(gl * Math.PI) * 0.9).toFixed(3);
+    el.glare.style.transform = "translateX(" + lerp(-120, 720, eio(gl)).toFixed(1) + "px) rotate(18deg)";
     const sh = seg(lt, 4.6, 5.6);
-    const shO = Math.sin(sh * Math.PI).toFixed(3), shT = "translateX(" + lerp(-90, 400, eio(sh)).toFixed(1) + "px) skewX(-18deg)";
-    el.shine.forEach((g) => { g.style.opacity = shO; g.style.transform = shT; });
+    el.shine.style.opacity = Math.sin(sh * Math.PI).toFixed(3);
+    el.shine.style.transform = "translateX(" + lerp(-90, 400, eio(sh)).toFixed(1) + "px) skewX(-18deg)";
   }
 
   function frame(now) {
@@ -291,19 +285,8 @@ const heroPhone = (() => {
   }
   function play() { if (!raf && !reduce) raf = requestAnimationFrame(frame); }
 
-  splitTag();
-  if (reduce) render(0); // no motion: the screen standing still
+  if (reduce) render(0); // no motion: the screens standing still
   else play();
   // only animate while the hero is on screen
   if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) play(); }).observe(wrap);
-
-  return {
-    rebuild() {
-      splitTag();
-      // the photo of the mode just left keeps no leftover movement
-      wrap.querySelectorAll(".hp-img").forEach((img) => (img.style.transform = ""));
-      if (reduce) return render(0);
-      play();
-    },
-  };
 })();

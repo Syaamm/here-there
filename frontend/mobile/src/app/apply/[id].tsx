@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SkeletonDetail } from '@/components/Skeleton';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { TRIP_PHOTOS, tripStyle } from '@/components/Cards';
+import { Hero } from '@/components/Hero';
 import { useRef, useState } from 'react';
 import { type TextInput, View } from 'react-native';
 import { appAlert } from '@/components/AppDialog';
@@ -62,10 +63,8 @@ export default function Apply() {
 
   return (
     <Screen hasHeader>
-      {/* cover block: a stand-in for the trip photo, as in an activity request */}
-      <View accessibilityElementsHidden importantForAccessibility="no" style={{ height: sc(190), borderRadius: sc(24), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="airplane" size={sc(56)} color={c.forest} />
-      </View>
+      {/* the trip's own picture, the same one its page shows (its travel style's photo); the plane only when it has none */}
+      <Hero plain rounded height={sc(190)} color={c.accentSoft} icon="airplane-outline" image={tripStyle(trip) ? TRIP_PHOTOS[tripStyle(trip)!] : undefined} />
       <View>
         <Txt variant="h1" style={{ fontSize: 30, lineHeight: 36 }}>{trip.title}</Txt>
         <Txt variant="muted">{dateSpan(trip.dateStart, trip.dateEnd)} · {money(trip.budget.min, trip.budget.currency)}–{money(trip.budget.max, trip.budget.currency)} {t('pp (estimate)')} · {t('{going}/{capacity} going', { going: trip.members, capacity: trip.maxCapacity })}</Txt>
@@ -85,7 +84,7 @@ export default function Apply() {
         error={tried && introShort ? t('Please write at least 10 characters, so the organizer knows who is asking.') : null}
       />
       <Txt variant="label">{t('Your travel experience')}</Txt>
-      <PillRow>
+      <PillRow fit>
         {EXPERIENCE.map(([v, l]) => (
           <Pill key={v} label={t(l)} active={exp === v} onPress={() => setExp(v)} />
         ))}

@@ -390,6 +390,6 @@ export const inbox: Record<string, string> = {
   'Activity & Spot Updates': 'Attività e posti liberi',
   'Search chats': 'Cerca nelle chat',
   'No chats match': 'Nessuna chat corrisponde',
-  'Say something to the group…': 'Scrivi qualcosa al gruppo…',
+  'Say something…': 'Scrivi qualcosa…',
   'Hi, {name}': 'Ciao, {name}',
 };

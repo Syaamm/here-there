@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { tap } from '@/lib/haptics';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ScaledText';
 import { TripCalendar } from '@/components/TripCalendar';
@@ -106,18 +107,27 @@ export default function TripPlan() {
     act.setError(null);
   };
   const timeOk = hh === '' ? mm === '' : +hh <= 23 && +mm <= 59;
+  // Save is pressed with the plan left empty: the field turns red and says what is missing (the button no longer just sits greyed out)
+  const [tried, setTried] = useState(false);
+  const titleShort = title.trim().length < 2;
+  useEffect(() => setTried(false), [form]);
   const time = hh !== '' && timeOk ? `${hh.padStart(2, '0')}:${(mm || '0').padStart(2, '0')}` : '';
   // the "Morning / Afternoon / Evening" choices fill the two boxes
   const setPart = (v: string) => {
     setHh(v.slice(0, 2));
     setMm(v.slice(3, 5));
   };
-  const save = () =>
+  const save = () => {
+    if (titleShort || !timeOk) {
+      tap('Medium');
+      return setTried(true);
+    }
     void act.run(() => {
       const dayIso = day ? `${day}T12:00:00.000Z` : undefined;
       const body = { title: title.trim(), note: note.trim() || undefined, day: dayIso, time: time || undefined };
       return form!.edit ? patch(`/v1/trips/${id}/plan/items/${form!.edit.id}`, { ...body, note: note.trim() || null, day: dayIso ?? null, time: time || null }) : post(`/v1/trips/${id}/plan/items`, { kind: 'itinerary', ...body });
     });
+  };
   const remove = async (l: Line) => {
     setAll(null);
     if (await confirmAsync(t('Remove this line?'), undefined, t('Remove'), true)) void act.run(() => del(`/v1/trips/${id}/plan/items/${l.id}`));
@@ -298,7 +308,7 @@ export default function TripPlan() {
       <Sheet bg={c.bg} visible={!!form} title={form?.edit ? t('Change a stop or idea') : t('Add a stop or idea')} onClose={() => setForm(null)}>
         <Text style={{ color: c.muted, fontSize: 16, lineHeight: 23 }}>{t('Add something your group might want to do during the trip.')}</Text>
         <ErrorBanner message={act.error} />
-        <Field label={t('What is the plan?')} value={title} onChangeText={setTitle} maxLength={100} style={pill} />
+        <Field label={`${t('What is the plan?')} *`} value={title} onChangeText={setTitle} maxLength={100} style={pill} error={tried && titleShort ? t('Write what the plan is (at least 2 letters).') : null} />
         <View style={{ gap: sp(6) }}>
           <Txt variant="label">{t('Which day?')}</Txt>
           <DayStrip days={tripDays.filter((d) => !isPast(d))} value={day} onChange={setDay} dayNumber={dayNumber} />
@@ -322,7 +332,8 @@ export default function TripPlan() {
           {timeOk ? <Txt variant="small">{t('24-hour time, like 14 and 30')}</Txt> : <Txt variant="small" color={c.danger}>{hh === '' ? t('Type the hour first') : t('Use 24-hour time like 09:30')}</Txt>}
         </View>
         <Field label={t('Note (optional)')} value={note} onChangeText={setNote} multiline maxLength={500} style={{ borderRadius: sc(24), paddingHorizontal: sph(20) }} />
-        <Btn title={t('Save')} loading={act.busy} disabled={title.trim().length < 2 || !timeOk} onPress={save} />
+        <Txt variant="small" color={c.muted}>{t('* Required')}</Txt>
+        <Btn title={t('Save')} loading={act.busy} onPress={save} />
       </Sheet>
     </Screen>
   );

@@ -4406,6 +4406,9 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 500
+                  },
+                  "reportId": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -13047,7 +13050,7 @@
         "operationId": "Moderation_mine",
         "responses": {
           "200": {
-            "description": "A page: { items, nextCursor } (nextCursor is null on the last page). Each item: { id, category, targetType, status, outcome, createdAt }, newest first. A person who reports cannot appeal: it goes to the moderators."
+            "description": "A page: { items, nextCursor } (nextCursor is null on the last page). Each item: { id, category, targetType, status, outcome, createdAt, decidedAt, decision }, newest first. decision is what staff wrote when they decided it (null until then). A person who reports cannot appeal: it goes to the moderators."
           },
           "401": {
             "description": "Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`",
@@ -13101,7 +13104,7 @@
         "operationId": "Moderation_aboutMe",
         "responses": {
           "200": {
-            "description": "A page: { items, nextCursor } (nextCursor is null on the last page). Each item: { id, category, targetType, decidedAt, decision, appeal: { id, state, decision } | null, canAppeal }, newest first. Never who reported or what they wrote. Appeal once with POST /v1/me/appeals (kind report, targetId = the report id)."
+            "description": "A page: { items, nextCursor } (nextCursor is null on the last page). Each item: { id, category, targetType, about: { kind: message | activity | trip | profile, text } | null, decidedAt, decision, appeal: { id, state, decision } | null, canAppeal }, newest first. about says what was reported (the first words of the message, or the title). Never who reported or what they wrote. Appeal once with POST /v1/me/appeals (kind report, targetId = the report id)."
           },
           "401": {
             "description": "Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`",
@@ -13115,6 +13118,154 @@
           },
           "403": {
             "description": "Not allowed. Codes: `ACCOUNT_SUSPENDED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Codes: `RATE_LIMITED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/reports-about-me/{id}": {
+      "get": {
+        "tags": [
+          "Safety, blocks and follows"
+        ],
+        "summary": "One decision about me, by id (what an alert opens)",
+        "operationId": "Moderation_aboutMeOne",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The same item as the list: { id, category, targetType, about, decidedAt, decision, appeal, canAppeal }. 404 when it is not a decided report about me."
+          },
+          "401": {
+            "description": "Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed. Codes: `ACCOUNT_SUSPENDED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found. Codes: `NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Codes: `RATE_LIMITED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/reports/{id}": {
+      "get": {
+        "tags": [
+          "Safety, blocks and follows"
+        ],
+        "summary": "One report I made, by id (what an alert opens)",
+        "operationId": "Moderation_mineOne",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The same item as the list: { id, category, targetType, status, outcome, createdAt, decidedAt, decision }. 404 when it is not my report."
+          },
+          "401": {
+            "description": "Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed. Codes: `ACCOUNT_SUSPENDED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found. Codes: `NOT_FOUND`",
             "content": {
               "application/json": {
                 "schema": {
@@ -14503,6 +14654,10 @@
                   "adopt": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 60
                   }
                 }
               }

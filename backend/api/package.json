@@ -16,6 +16,7 @@
     "demo:circle": "node dist/scripts/circle-demo.js",
     "demo:reliability": "node dist/scripts/reliability-demo.js",
     "demo:overlap": "node dist/scripts/overlap-demo.js",
+    "demo:chalakudy": "node dist/scripts/chalakudy-demo.js",
     "demo:crossmode": "node dist/scripts/cross-mode-demo.js",
     "demo:there": "node dist/scripts/there-demo.js",
     "demo:avatars": "node dist/scripts/avatar-demo.js",

@@ -7,6 +7,7 @@ import { AppState, NativeModules, Platform, TurboModuleRegistry } from 'react-na
 import { API_URL, api } from './api';
 import { alertRoute } from './alerts';
 import { currentOpenChat, useLiveEvents } from './live';
+import { refreshUnread } from './unread';
 import { t } from './i18n';
 
 type NotificationsModule = typeof import('expo-notifications');
@@ -232,7 +233,7 @@ export async function askPushOnce() {
 const ASKED_KEY = 'ht_push_asked';
 
 /** A chat's address in a push ("/chat/<id>"): its banner is not shown while that chat is open on screen. */
-const isOpenChat = (url: unknown) => typeof url === 'string' && !!currentOpenChat() && url === `/chat/${currentOpenChat()}`;
+const isOpenChat = (url: unknown) => typeof url === 'string' && !!currentOpenChat() && url.split('?')[0] === `/chat/${currentOpenChat()}`;
 
 // The same message can reach the app twice while it is open (iPhone hands it to the notification handler and to Firebase): one
 // banner each, remembered for a few seconds by its words (15 s: the live alert below comes first, the phone's push a little later).
@@ -280,7 +281,8 @@ export function usePushTaps() {
     if (n.push !== true || n.type === 'chat_message' || (!n.title && !n.body)) return;
     const Notifications = loadNotifications();
     if (!Notifications) return;
-    const url = alertRoute({ type: n.type, data: (n.data ?? null) as never });
+    const route = alertRoute({ type: n.type, data: (n.data ?? null) as never });
+    const url = route ? `${route}${route.includes('?') ? '&' : '?'}nid=${n.id}` : route;
     if (isOpenChat(url) || alreadyShown(n.title, n.body, false)) return;
     void Notifications.scheduleNotificationAsync({
       content: { title: n.title, body: n.body, data: { url }, sound: true },
@@ -297,6 +299,9 @@ export function usePushTaps() {
         if (openedMessages.has(messageId)) return;
         openedMessages.add(messageId);
       }
+      // the alert it came from is read now (the push link carries its id), as when it is tapped in the list
+      const nid = /[?&]nid=([^&]+)/.exec(url)?.[1];
+      if (nid) void api('POST', `/v1/notifications/${encodeURIComponent(nid)}/read`).then(() => refreshUnread(), () => undefined);
       const now = Date.now();
       if (lastOpened.url === url && now - lastOpened.at < 2000) return;
       lastOpened = { url, at: now };

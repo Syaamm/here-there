@@ -30,13 +30,44 @@ export function ContentPage({ me }: { me: Session }) {
   // one chosen day (from the calendar) replaces the month; the month arrows put the month back
   const [day, setDay] = useState('');
   const dayStart = day ? new Date(`${day}T00:00:00`) : null;
-  // the month in UTC days, the same days the dashboard counts
-  const from = dayStart ?? new Date(Date.UTC(now.getFullYear(), now.getMonth() + month, 1));
-  const to = dayStart ? new Date(+dayStart + 86400000) : new Date(Date.UTC(now.getFullYear(), now.getMonth() + month + 1, 1));
+  // the month in the viewer's own days: the rows are grouped under local days, so a trip on 1 December must not land in November's window
+  const from = dayStart ?? new Date(now.getFullYear(), now.getMonth() + month, 1);
+  const to = dayStart ? new Date(+dayStart + 86400000) : new Date(now.getFullYear(), now.getMonth() + month + 1, 1);
+  // how many months the chosen day is from this month: the arrows step from there (from 1 December, "previous" gives November)
+  const shownMonth = dayStart ? (dayStart.getFullYear() - now.getFullYear()) * 12 + dayStart.getMonth() - now.getMonth() : month;
   const monthName = dayStart ? dayStart.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : from.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   // activities sit on the day they take place, trips on the day they start (their travel date), not on the day they were added
   const [pageNo, setPageNo] = useState(1);
   useEffect(() => setPageNo(1), [tab, status, month, day, qNow]);
+  // This month opens on the page that holds today (or the next day with something on), whatever page that is: count what comes
+  // before today, and the page is that count divided by the page size. `land` says which page the opening scroll belongs to.
+  const landKey = `${tab}|${status}|${month}|${day}|${qNow}`;
+  const [land, setLand] = useState<{ key: string; page: number } | null>(null);
+  useEffect(() => {
+    if (day || month !== 0) {
+      setLand({ key: landKey, page: 1 });
+      return;
+    }
+    let live = true;
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
+    const q1 = (to: string) => new URLSearchParams({ limit: '1', page: '1', ...(status && { status }), ...(qNow && { q: qNow }), from: monthStart, to }).toString();
+    Promise.all([get<{ total?: number }>(`/v1/admin/${tab}?${q1(startOfToday.toISOString())}`), get<{ total?: number }>(`/v1/admin/${tab}?${q1(monthEnd)}`)])
+      .then(([before, all]) => {
+        if (!live) return;
+        const lastPage = Math.max(1, Math.ceil((all.total ?? 0) / 50));
+        const page = Math.min(lastPage, Math.floor((before.total ?? 0) / 50) + 1);
+        setPageNo(page);
+        setLand({ key: landKey, page });
+      })
+      .catch(() => live && setLand({ key: landKey, page: 1 }));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landKey]);
   const qs = new URLSearchParams({ limit: '50', page: String(pageNo), ...(status && { status }), ...(qNow && { q: qNow }), from: from.toISOString(), to: to.toISOString() }).toString();
   const base = `/v1/admin/${tab}?${qs}`;
   const list = useLoad(() => get<{ items: (A | T)[]; page?: number; pages?: number; total?: number }>(base), [tab, status, month, pageNo, day, qNow]);
@@ -69,6 +100,8 @@ export function ContentPage({ me }: { me: Session }) {
     const key = `${tab}|${status}|${month}`;
     // this month opens at today (activities and trips alike); only once this tab's own list has arrived, and only once per tab / filter / month
     if (day || month !== 0 || list.loading || days.length === 0 || scrolled.current === key) return;
+    // only on the page that holds today, once it is known; paging through other pages never jumps
+    if (!land || land.key !== landKey || land.page !== pageNo || list.data?.page !== pageNo) return;
     const today = dayKey(new Date().toISOString());
     // today, else the next day with something on, else (everything is earlier this month) the latest day
     const target = days.find((d) => d.key >= today) ?? days[days.length - 1];
@@ -88,7 +121,7 @@ export function ContentPage({ me }: { me: Session }) {
     };
     frame = requestAnimationFrame(place);
     return () => cancelAnimationFrame(frame);
-  }, [days, month, tab, status, day, list.loading]);
+  }, [days, month, tab, status, day, list.loading, land, pageNo]);
 
   return (
     <Page
@@ -115,13 +148,13 @@ export function ContentPage({ me }: { me: Session }) {
         </Select>
       </FilterBar>
       <div className="toolbar month-bar" role="group" aria-label="Month">
-        <button type="button" className="btn small" onClick={() => (setDay(''), setMonth((m) => m - 1))} aria-label="Previous month">
+        <button type="button" className="btn small" onClick={() => (setDay(''), setMonth(shownMonth - 1))} aria-label="Previous month">
           <span style={{ display: 'grid', transform: 'rotate(90deg)' }}>
             <Icon name="chevron" />
           </span>
         </button>
         <strong style={{ minWidth: 150, textAlign: 'center' }}>{monthName}</strong>
-        <button type="button" className="btn small" onClick={() => (setDay(''), setMonth((m) => m + 1))} aria-label="Next month">
+        <button type="button" className="btn small" onClick={() => (setDay(''), setMonth(shownMonth + 1))} aria-label="Next month">
           <span style={{ display: 'grid', transform: 'rotate(-90deg)' }}>
             <Icon name="chevron" />
           </span>

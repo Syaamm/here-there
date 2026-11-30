@@ -285,7 +285,7 @@ describe('safety: blocks in group chats, message actions, warnings, urgent repor
     assert.equal((await post(`/v1/admin/messages/${nasty}/remove`, mod.token, { reason: 'Insulting the group' })).status, 201);
     assert.equal((await texts(host, conv)).includes('You are all boring people'), false, 'gone from the chat');
     assert.equal((await texts(bad, conv)).includes('You are all boring people'), false);
-    assert.equal((await prisma.report.findUnique({ where: { id: rep } })).status, 'resolved');
+    assert.equal((await prisma.report.findUnique({ where: { id: rep } })).status, 'open', 'hiding a message does not decide the report: a moderator closes it with a reason');
     // a short alert; the moderator's words travel with it and show when it is opened
     const removedAlert = (await notified(bad, 'message_removed'))[0];
     assert.equal(removedAlert.title, 'A moderator removed your message');
@@ -299,7 +299,7 @@ describe('safety: blocks in group chats, message actions, warnings, urgent repor
     assert.equal(w1.body.repeatOffender.flag, false);
     assert.equal((await notified(bad, 'warning')).length, 1);
     assert.equal((await post(`/v1/admin/users/${bad.id}/warn`, mod.token, { reason: 'sh' })).status, 400, 'a real reason is needed');
-    assert.equal((await post(`/v1/admin/users/${mod.id}/warn`, mod.token, { reason: 'Warning myself is silly' })).body.code, 'OUT_OF_SCOPE', 'staff never act on staff, themselves included');
+    assert.equal((await post(`/v1/admin/users/${mod.id}/warn`, mod.token, { reason: 'Warning myself is silly' })).body.code, 'INVALID_TARGET', 'nobody warns themselves');
     const w2 = await post(`/v1/admin/users/${bad.id}/warn`, mod.token, { reason: 'This is the second time this month.' });
     assert.equal(w2.body.repeatOffender.flag, true);
     assert.match(w2.body.repeatOffender.reasons[0], /2 warnings/);
@@ -311,7 +311,14 @@ describe('safety: blocks in group chats, message actions, warnings, urgent repor
     // warning with a report settles it
     const withReport = await post(`/v1/admin/users/${bad.id}/warn`, mod.token, { reason: 'Third warning, tied to a report.', reportId: again });
     assert.equal(withReport.status, 201);
-    assert.equal((await prisma.report.findUnique({ where: { id: again } })).status, 'resolved');
+    assert.equal((await prisma.report.findUnique({ where: { id: again } })).status, 'open', 'a warning does not decide its report either');
+    // given on a report, the warning has no alert of its own (the report decision is the one alert): still only the profile warnings above
+    assert.equal((await notified(bad, 'warning')).length, 2);
+    // and a message hidden while deciding a report sends no separate alert either
+    const nasty2 = (await say(bad, conv, 'Another rude remark')).body.id;
+    const removedBefore = (await notified(bad, 'message_removed')).length;
+    assert.equal((await post(`/v1/admin/messages/${nasty2}/remove`, mod.token, { reason: 'Insulting', reportId: again })).status, 201);
+    assert.equal((await notified(bad, 'message_removed')).length, removedBefore);
     // included in the person data download
     const exported = (await exportOf(bad)).body;
     assert.equal(exported.warnings.length, 3);
@@ -351,6 +358,10 @@ describe('safety: blocks in group chats, message actions, warnings, urgent repor
     const rep = (await post('/v1/reports', reporter.token, { targetType: 'user', targetId: bad.id, category: 'harassment', details: 'again' })).body.id;
     await post(`/v1/admin/reports/${rep}/resolve`, mod.token, { status: 'dismissed', resolution: 'Nothing found' });
     assert.equal('canAppeal' in (await get('/v1/me/reports', reporter.token)).body.items.find((r: any) => r.id === rep), false);
+    // the person who reported reads the decision too, in the list and by id (an alert opens exactly one)
+    const filed = (await get(`/v1/me/reports/${rep}`, reporter.token)).body;
+    assert.deepEqual([filed.id, filed.status, filed.decision], [rep, 'dismissed', 'Nothing found']);
+    assert.equal((await get(`/v1/me/reports/${rep}`, bad.token)).status, 404, "not someone else's report");
     assert.equal((await post('/v1/me/appeals', reporter.token, { kind: 'report', targetId: rep, message: 'Please look at this again.' })).body.code, 'NOTHING_TO_APPEAL', 'a reporter cannot appeal');
     assert.equal((await get('/v1/me/reports-about-me', bad.token)).body.items.length, 0, 'a dismissed report is not shown to the person it was about');
 
@@ -361,9 +372,13 @@ describe('safety: blocks in group chats, message actions, warnings, urgent repor
     const seen = (await get('/v1/me/reports-about-me', bad.token)).body.items;
     assert.equal(seen.length, 1);
     assert.deepEqual([seen[0].id, seen[0].category, seen[0].decision, seen[0].canAppeal, seen[0].appeal], [rep2, 'harassment', 'Rude messages confirmed.', true, null]);
+    assert.deepEqual(seen[0].about, { kind: 'profile', text: null }, 'they are told what it was about (here, their profile)');
     assert.equal(JSON.stringify(seen).includes('Secret words'), false, 'what the reporter wrote stays private');
     assert.equal(JSON.stringify(seen).includes(reporter.id), false, 'and so does who they are');
     assert.equal((await notified(bad, 'report_decision')).length, 1, 'the person is told');
+    assert.equal((await get(`/v1/me/reports-about-me/${rep2}`, bad.token)).body.decision, 'Rude messages confirmed.', 'the decision can be fetched by id');
+    assert.equal((await get(`/v1/me/reports-about-me/${rep2}`, reporter.token)).status, 404, 'but not by the person who reported');
+    assert.equal((await get(`/v1/me/reports/${rep2}`, reporter.token)).body.decision, 'Rude messages confirmed.', 'the person who reported reads it as well');
     assert.equal((await post('/v1/me/appeals', reporter.token, { kind: 'report', targetId: rep2, message: 'I reported it myself, let me appeal.' })).body.code, 'NOTHING_TO_APPEAL');
     const a3 = await post('/v1/me/appeals', bad.token, { kind: 'report', targetId: rep2, message: 'That was a joke between friends, not harassment.' });
     assert.equal(a3.status, 201, JSON.stringify(a3.body));

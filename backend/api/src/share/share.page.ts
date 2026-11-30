@@ -66,6 +66,7 @@ export function androidIntent(cfg: ShareConfig, kind: 'activity' | 'trip', id: s
 const STYLE = `
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#E9E5DD;color:#102F29;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 main{width:100%;max-width:440px}.brand{font-weight:800;letter-spacing:.04em;font-size:14px;margin:0 0 14px;color:#24604D}
+.powered{margin:18px 0 0;text-align:center;font-weight:500;font-size:13px;color:#6B6B78}.powered a{color:inherit;text-decoration:none}.powered b{font-weight:700;background:linear-gradient(90deg,#7B2FF7,#C81E9B);-webkit-background-clip:text;background-clip:text;color:transparent}.powered a:hover b{text-decoration:underline}
 .card{background:#F4F1EA;border:1px solid #DAD2BE;border-radius:22px;padding:22px}
 .kind{display:inline-block;background:#DAD2BE;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:800;margin:0 0 12px}
 h1{font-size:24px;line-height:1.25;margin:0 0 8px}p{margin:0 0 6px}.muted{color:#4d625c;font-size:14px}
@@ -115,7 +116,8 @@ ${item && store ? `<meta http-equiv="refresh" content="2;url=${esc(store)}">` : 
 <style>${STYLE}</style></head>
 <body><main><p class="brand">LAMIS</p>
 <div class="card"><span class="kind">${kindLabel}</span><h1>${esc(title)}</h1>${lines.map((l) => `<p class="muted">${esc(l)}</p>`).join('')}
-<div class="btns">${buttons.join('')}</div><p class="small">${note}</p></div></main></body></html>`;
+<div class="btns">${buttons.join('')}</div><p class="small">${note}</p></div>
+<p class="powered"><a href="https://cloudhousetechnologies.com/" target="_blank" rel="noopener">Powered by <b>CloudHouse</b></a></p></main></body></html>`;
   return { status: item ? 200 : 404, html };
 }
 

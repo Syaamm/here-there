@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Injectable, Param, Post, Query } from '@nestjs/common';
 import { Conversation, User } from '@prisma/client';
 import { metrics } from '../common/observability';
+import { isZone } from '../common/timezone';
 import { z } from 'zod';
 import { effectiveStatus } from '../activities/activities.service';
 import { AuditService } from '../common/audit.service';
@@ -32,8 +33,11 @@ export const pollSchema = z
 export const voteSchema = z.object({ vote: z.enum(['accept', 'reject']) });
 
 const DAY = 24 * 3600e3;
-const fmtDay = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const fmtRange = (a: Date, b: Date) => (a.toDateString() === b.toDateString() ? fmtDay(a) : `${fmtDay(a)} to ${fmtDay(b)}`);
+// Dates are picked as the start of a day on someone's phone, so they are written on the day that person meant: in their time
+// zone (the server's own clock is UTC, which put an Indian 4 Dec on 3 Dec). `zone` is the organizer's, else the trip's.
+const isNoonUtc = (d: Date) => d.getUTCHours() === 12 && d.getUTCMinutes() === 0;
+const fmtDay = (d: Date, zone?: string | null) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', ...(isNoonUtc(d) ? { timeZone: 'UTC' } : zone && isZone(zone) ? { timeZone: zone } : {}) });
+const fmtRange = (a: Date, b: Date, zone?: string | null) => (fmtDay(a, zone) === fmtDay(b, zone) ? fmtDay(a, zone) : `${fmtDay(a, zone)} to ${fmtDay(b, zone)}`);
 
 /** A trip's dates can only change before it starts, and only MAX_DATE_CHANGES times through date polls. */
 function assertDatesCanChange(trip: { dateStart: Date; dateChanges: number }) {
@@ -369,7 +373,7 @@ export class ConversationsService {
    * organizer's choice is final: there is no second round of confirmation. The same checks as editing a trip's dates apply.
    */
   async closePoll(me: User, pollId: string, body: unknown) {
-    const { adopt } = parse(z.object({ adopt: z.boolean().default(false) }), body);
+    const { adopt, timeZone } = parse(z.object({ adopt: z.boolean().default(false), timeZone: z.string().max(60).optional() }), body);
     const poll = await this.prisma.tripPoll.findUnique({ where: { id: pollId } });
     if (!poll) throw E.notFound('Poll');
     const conv = await this.prisma.conversation.findUnique({ where: { tripId: poll.tripId } });
@@ -394,7 +398,7 @@ export class ConversationsService {
         if (moved.count === 0) throw E.conflict('DATE_CHANGES_USED', 'The dates of this trip can no longer be changed');
         await tx.tripPoll.update({ where: { id: pollId }, data: { state: 'adopted' } });
       });
-      const range = fmtRange(poll.dateStart!, poll.dateEnd!);
+      const range = fmtRange(poll.dateStart!, poll.dateEnd!, timeZone && isZone(timeZone) ? timeZone : trip.timeZone);
       await this.postMessage(conv, me, `New dates: ${range}. The trip's dates have been updated for everyone.`, { kind: 'system' });
       const members = (await this.prisma.tripMembership.findMany({ where: { tripId: trip.id, state: 'approved' } })).map((m) => m.userId).filter((u) => u !== me.id);
       await this.notifications.notifyMany(members, 'trip_changed', `New dates: ${trip.title}`, range, { tripId: trip.id });
@@ -423,7 +427,7 @@ export class ConversationsService {
     if (confirmed === members.length) {
       // everyone said yes to the final dates and the group is big enough: the trip is confirmed
       if (members.length >= trip.minCapacity && ['planning', 'full'].includes(trip.status)) await this.prisma.trip.update({ where: { id: tripId }, data: { status: 'confirmed' } });
-      await this.postMessage(conv, me, `Everyone has confirmed the dates: ${fmtRange(trip.dateStart, trip.dateEnd)}. Remember to book your own travel directly with suppliers.`, { kind: 'system' });
+      await this.postMessage(conv, me, `Everyone has confirmed the dates: ${fmtRange(trip.dateStart, trip.dateEnd, trip.timeZone)}. Remember to book your own travel directly with suppliers.`, { kind: 'system' });
       await this.notifications.notify(trip.hostId, 'trip_dates_confirmed', `Dates confirmed: ${trip.title}`, 'Every member has confirmed the final dates.', { tripId });
     }
     this.events.emit({ type: 'trip.poll_changed', id: tripId });

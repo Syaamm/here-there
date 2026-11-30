@@ -138,8 +138,8 @@ function Timing({ x, now }: { x: Clash; now: number }) {
   const line =
     x.kind === 'trip'
       ? started
-        ? t('On the trip until {date} · ends in {left}', { date: shortDate(x.dateEnd ?? x.endsAt), left })
-        : t('{from} to {to} · ends in {left}', { from: shortDate(x.dateStart ?? x.startsAt), to: shortDate(x.dateEnd ?? x.endsAt), left })
+        ? t('On the trip until {date} · ends in {left}', { date: shortDate(x.dateEnd ?? x.endsAt, x.dateEnd ? 'UTC' : undefined), left })
+        : t('{from} to {to} · ends in {left}', { from: shortDate(x.dateStart ?? x.startsAt, x.dateStart ? 'UTC' : undefined), to: shortDate(x.dateEnd ?? x.endsAt, x.dateEnd ? 'UTC' : undefined), left })
       : started
         ? t('On now, until {time} · ends in {left}', { time: hhmm(x.endsAt), left })
         : t('{from} to {to} · ends in {left}', { from: when(x.startsAt), to: hhmm(x.endsAt), left });
@@ -198,7 +198,7 @@ export function ClashNotice({ firm, pending, now, mode, onChanged, creating = 'a
   // creating: a small card you read at a glance (an icon, the plan's name, when it is), the way to free the time, and for a trip a
   // plain warning. No chips, no countdown, no long text.
   if (mode === 'create') {
-    const when1 = (x: Clash) => (x.kind === 'trip' ? `${t('Trip')} · ${shortDate(x.dateStart ?? x.startsAt)} – ${shortDate(x.dateEnd ?? x.endsAt)}` : `${t('Activity')} · ${when(x.startsAt)} – ${hhmm(x.endsAt)}`);
+    const when1 = (x: Clash) => (x.kind === 'trip' ? `${t('Trip')} · ${shortDate(x.dateStart ?? x.startsAt, x.dateStart ? 'UTC' : undefined)} – ${shortDate(x.dateEnd ?? x.endsAt, x.dateEnd ? 'UTC' : undefined)}` : `${t('Activity')} · ${when(x.startsAt)} – ${hhmm(x.endsAt)}`);
     const short = (x: Clash) => (x.role === 'host' || x.role === 'organizer' ? (+new Date(x.startsAt) <= now ? t('End') : t('Cancel')) : x.role === 'going' || x.role === 'member' ? t('Leave') : action(x));
     // what to do to go on: cancel the other plan if it has not started, end it if it has, leave it if you only joined
     const howTo = (x: Clash) =>

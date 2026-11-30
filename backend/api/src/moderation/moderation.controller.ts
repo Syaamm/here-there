@@ -71,7 +71,7 @@ export const warnSchema = z.object({
   reportId: z.string().optional(),
   messageId: z.string().optional(),
 });
-export const removeMessageSchema = z.object({ reason: z.string().trim().min(3).max(500) });
+export const removeMessageSchema = z.object({ reason: z.string().trim().min(3).max(500), reportId: z.string().optional() });
 
 type Flag = { flag: boolean; reasons: string[]; warnings: number; reporters: number; suspensions: number };
 
@@ -137,24 +137,25 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
     return sent;
   }
 
-  /** What the person who reported sees: where each report stands, in plain words (never the moderator's notes). A reporter cannot appeal: the report goes to the moderators and that is all. */
+  /** What the person who reported sees: where each report stands in plain words, and what staff decided (the decision text, never who else is involved). A reporter cannot appeal: the report goes to the moderators and that is all. */
+  private mineRow(r: { id: string; category: string; targetType: string; status: string; createdAt: Date; resolution: string | null; resolvedAt: Date | null }) {
+    const words: Record<string, string> = { open: 'Waiting for a moderator', in_review: 'Being reviewed', resolved: 'We took action', dismissed: 'We found nothing to act on' };
+    const decided = r.status === 'resolved' || r.status === 'dismissed';
+    return { id: r.id, category: r.category, targetType: r.targetType, status: r.status, outcome: words[r.status] ?? r.status, createdAt: r.createdAt, decidedAt: decided ? r.resolvedAt : null, decision: decided ? r.resolution : null };
+  }
+
   async mine(me: User, limitRaw?: string, cursorRaw?: string) {
     const limit = pageLimit(limitRaw, 20);
     const found = await this.prisma.report.findMany({ where: { reporterId: me.id, ...beforeKeyset(decodeKeyset(cursorRaw)) }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit + 1 });
     const page = sliceKeyset(found, limit, (r) => r.createdAt);
-    const rows = page.items;
-    const words: Record<string, string> = { open: 'Waiting for a moderator', in_review: 'Being reviewed', resolved: 'We took action', dismissed: 'We found nothing to act on' };
-    return {
-      nextCursor: page.nextCursor,
-      items: rows.map((r) => ({
-        id: r.id,
-        category: r.category,
-        targetType: r.targetType,
-        status: r.status,
-        outcome: words[r.status] ?? r.status,
-        createdAt: r.createdAt,
-      })),
-    };
+    return { nextCursor: page.nextCursor, items: page.items.map((r) => this.mineRow(r)) };
+  }
+
+  /** One report the person made, by id (an alert opens exactly this one, whatever page of their list it is on). */
+  async mineOne(me: User, id: string) {
+    const r = await this.prisma.report.findFirst({ where: { id, reporterId: me.id } });
+    if (!r) throw E.notFound('Report');
+    return this.mineRow(r);
   }
 
   /** True when a report is about this person: they are the user reported, the sender of the message, or the host of the listing. */
@@ -191,21 +192,54 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
     const page = sliceKeyset(found, limit, (r) => r.createdAt);
     const appeals = await this.prisma.appeal.findMany({ where: { userId: me.id, kind: 'report', targetId: { in: page.items.map((r) => r.id) } } });
     const byReport = new Map(appeals.map((a) => [a.targetId, a]));
+    const what = await this.whatWasReported(page.items);
+    const taken = await this.actionsTaken(page.items, me.id);
     return {
       nextCursor: page.nextCursor,
-      items: page.items.map((r) => {
-        const a = byReport.get(r.id);
-        return {
-          id: r.id,
-          category: r.category,
-          targetType: r.targetType,
-          decidedAt: r.resolvedAt,
-          decision: r.resolution,
-          appeal: a ? { id: a.id, state: a.state, decision: a.decision } : null,
-          canAppeal: !a,
-        };
-      }),
+      items: page.items.map((r) => this.aboutRow(r, byReport.get(r.id), what.get(r.id), taken.get(r.id))),
     };
+  }
+
+  private aboutRow(r: { id: string; category: string; targetType: string; resolvedAt: Date | null; resolution: string | null }, a?: { id: string; state: string; decision: string | null }, what?: { kind: 'message' | 'activity' | 'trip' | 'profile'; text: string | null } | null, taken?: { warning: string | null; messageRemoved: string | null }) {
+    return { id: r.id, category: r.category, targetType: r.targetType, about: what ?? null, taken: taken ?? { warning: null, messageRemoved: null }, decidedAt: r.resolvedAt, decision: r.resolution, appeal: a ? { id: a.id, state: a.state, decision: a.decision } : null, canAppeal: !a };
+  }
+
+  /** What staff did alongside a decision, in their own words: the warning that was sent, the reason a message was hidden. Shown with the decision, since these have no alert of their own. */
+  async actionsTaken(reports: { id: string; targetType: string; targetId: string }[], userId: string) {
+    const [warns, msgs] = await Promise.all([
+      this.prisma.userWarning.findMany({ where: { reportId: { in: reports.map((r) => r.id) }, userId, withdrawnAt: null }, orderBy: { createdAt: 'asc' }, select: { reportId: true, reason: true } }),
+      this.prisma.message.findMany({ where: { id: { in: reports.filter((r) => r.targetType === 'message').map((r) => r.targetId) }, moderationState: 'removed' }, select: { id: true, removedReason: true } }),
+    ]);
+    const removed = new Map(msgs.map((m) => [m.id, m.removedReason]));
+    return new Map(reports.map((r) => [r.id, { warning: warns.filter((w) => w.reportId === r.id).map((w) => w.reason).join('\n') || null, messageRemoved: r.targetType === 'message' ? (removed.get(r.targetId) ?? null) : null }] as const));
+  }
+
+  /**
+   * What the reported person is told the report was about: the message (its first words), the activity or trip (its title), or
+   * their profile. This is the thing that was reported, never who reported it and never what the reporter wrote.
+   */
+  async whatWasReported(reports: { id: string; targetType: string; targetId: string }[]) {
+    const ids = (type: string) => reports.filter((r) => r.targetType === type).map((r) => r.targetId);
+    const [msgs, acts, trips] = await Promise.all([
+      this.prisma.message.findMany({ where: { id: { in: ids('message') } }, select: { id: true, body: true } }),
+      this.prisma.activity.findMany({ where: { id: { in: ids('activity') } }, select: { id: true, title: true } }),
+      this.prisma.trip.findMany({ where: { id: { in: ids('trip') } }, select: { id: true, title: true } }),
+    ]);
+    const text = new Map<string, string>([...msgs.map((m): [string, string] => [m.id, m.body.length > 200 ? m.body.slice(0, 200) + '…' : m.body]), ...acts.map((a): [string, string] => [a.id, a.title]), ...trips.map((t): [string, string] => [t.id, t.title])]);
+    const out = new Map<string, { kind: 'message' | 'activity' | 'trip' | 'profile'; text: string | null }>();
+    for (const r of reports) {
+      if (r.targetType === 'user') out.set(r.id, { kind: 'profile', text: null });
+      else if (r.targetType === 'message' || r.targetType === 'activity' || r.targetType === 'trip') out.set(r.id, { kind: r.targetType, text: text.get(r.targetId) ?? null });
+    }
+    return out;
+  }
+
+  /** One decision about the person, by id (an alert opens exactly this one, whatever page of their list it is on). */
+  async aboutMeOne(me: User, id: string) {
+    const r = await this.prisma.report.findUnique({ where: { id } });
+    if (!r || r.status !== 'resolved' || r.reporterId === me.id || !(await this.isAbout(r, me.id))) throw E.notFound('Report');
+    const a = await this.prisma.appeal.findFirst({ where: { userId: me.id, kind: 'report', targetId: r.id } });
+    return this.aboutRow(r, a ?? undefined, (await this.whatWasReported([r])).get(r.id), (await this.actionsTaken([r], me.id)).get(r.id));
   }
 
   /**
@@ -232,11 +266,11 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Tells the person who filed the report that it was decided. Only that: no moderator's notes, and no link to a review. A review
+   * Tells the person who filed the report that it was decided, and they can read the decision. No link to a review: A review
    * of the decision (an appeal) belongs to the person the report is about, and every alert about it goes to them alone.
    */
   async tellReporter(report: { id: string; reporterId: string; product?: string | null }, status: 'resolved' | 'dismissed') {
-    const [title, body] = status === 'resolved' ? ['Action was taken on your report', 'Thank you for telling us. A moderator looked at it and took action.'] : ['Your report was looked at', 'A moderator looked at it and no action was needed. Thank you for telling us.'];
+    const [title, body] = status === 'resolved' ? ['Action was taken on your report', 'Thank you for telling us. A moderator looked at it and took action. Tap to read the decision.'] : ['Your report was looked at', 'A moderator looked at it and no action was needed. Tap to read the decision.'];
     await this.notifications.notify(report.reporterId, 'report_update', title, body, { reportId: report.id, ...(report.product && { product: report.product }) });
   }
 
@@ -584,14 +618,15 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
 
   /** Hides a message from the chat (kept for the record, so a report or an appeal can still look at it). The sender is told why. */
   async removeMessage(actor: User, id: string, body: unknown) {
-    const { reason } = parse(removeMessageSchema, body);
+    const { reason, reportId } = parse(removeMessageSchema, body);
     const m = await this.prisma.message.findUnique({ where: { id }, include: { conversation: { select: { scopeType: true } } } });
     if (!m) throw E.notFound('Message');
     if (m.moderationState === 'removed') return { ok: true, state: 'removed' };
     await this.prisma.message.update({ where: { id }, data: { moderationState: 'removed', removedBy: actor.id, removedReason: reason, removedAt: new Date() } });
     await this.audit.log(actor.id, 'message.removed', 'message', id, { reason, senderId: m.senderId });
     // in the app the chat belongs to (an activity's chat: HERE; a trip's or a travel match's: THERE)
-    if (m.senderId !== actor.id) await this.notifications.notify(m.senderId, 'message_removed', 'A moderator removed your message', 'Tap to read why. You can ask for a review.', { messageId: id, reason, product: scopeProduct(m.conversation.scopeType) });
+    // removed while deciding a report: no alert of its own, the report's decision is the one alert (it carries this reason)
+    if (m.senderId !== actor.id && !reportId) await this.notifications.notify(m.senderId, 'message_removed', 'A moderator removed your message', 'Tap to read why. You can ask for a review.', { messageId: id, reason, product: scopeProduct(m.conversation.scopeType) });
     return { ok: true, state: 'removed' };
   }
 
@@ -618,9 +653,12 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
     const msgScope = !report && dto.messageId ? (await this.prisma.message.findUnique({ where: { id: dto.messageId }, select: { conversation: { select: { scopeType: true } } } }))?.conversation.scopeType : undefined;
     const product = (report?.product as 'here' | 'there' | null | undefined) ?? (about ? (about.type === 'activity' ? 'here' : 'there') : msgScope ? scopeProduct(msgScope) : null);
     const w = await this.prisma.userWarning.create({ data: { userId, reason: dto.reason, reportId: dto.reportId, messageId: dto.messageId, createdById: actor.id, aboutType: about?.type, aboutId: about?.id } });
-    // only a warning given on a report or a message can be appealed; one given from the person's profile is a general warning
-    const appealable = !!(dto.reportId || dto.messageId);
-    await this.notifications.notify(userId, 'warning', 'A moderator warned you', about ? `${about.title} · Tap to read why.` : appealable ? 'Tap to read why. You can ask for a review.' : 'Tap to read why.', { warningId: w.id, reason: dto.reason, appealable,...(about && { aboutType: about.type, aboutId: about.id, aboutTitle: about.title }), ...(product && { product }) });
+    // Only a warning given from the person's profile has an alert of its own, and it cannot be appealed. A warning given while
+    // deciding a report is shown with that decision (the one alert is the report's), where the decision can be reviewed.
+    if (!dto.reportId) {
+      const appealable = !!dto.messageId;
+      await this.notifications.notify(userId, 'warning', 'A moderator warned you', about ? `${about.title} · Tap to read why.` : appealable ? 'Tap to read why. You can ask for a review.' : 'Tap to read why.', { warningId: w.id, reason: dto.reason, appealable, ...(about && { aboutType: about.type, aboutId: about.id, aboutTitle: about.title }), ...(product && { product }) });
+    }
     await this.audit.log(actor.id, 'user.warned', 'user', userId, { warningId: w.id, reason: dto.reason, reportId: dto.reportId });
     // the warning does not decide its report: a moderator closes the report by hand, with a reason
     const flag = (await this.offenderFlags([userId])).get(userId)!;
@@ -678,6 +716,16 @@ export class ModerationController {
   @Get('me/reports')
   mine(@CurrentUser() me: User, @Query('limit') limit?: string, @Query('cursor') cursor?: string) {
     return this.moderation.mine(me, limit, cursor);
+  }
+
+  @Get('me/reports/:id')
+  mineOne(@CurrentUser() me: User, @Param('id') id: string) {
+    return this.moderation.mineOne(me, id);
+  }
+
+  @Get('me/reports-about-me/:id')
+  aboutMeOne(@CurrentUser() me: User, @Param('id') id: string) {
+    return this.moderation.aboutMeOne(me, id);
   }
 
   @Get('me/reports-about-me')

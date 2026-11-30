@@ -171,7 +171,7 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
     act.run(async () => {
       try {
         // the message hidden and the warning sent are only prepared in the report until Take action is pressed
-        if (pending.hide && r.message) await post('/v1/admin/messages/' + r.message.id + '/remove', { reason: pending.hide });
+        if (pending.hide && r.message) await post('/v1/admin/messages/' + r.message.id + '/remove', { reason: pending.hide, reportId: r.id });
         if (pending.warn && r.subject) await post('/v1/admin/users/' + r.subject.userId + '/warn', { reason: pending.warn, reportId: r.id });
         if (pending.verify && r.subject) await post('/v1/admin/users/' + r.subject.userId + '/require-reverification', { reason: 'security', note: pending.verify });
         if (pending.suspend && r.subject) await post('/v1/admin/users/' + r.subject.userId + '/suspend', { reason: pending.suspend.reason, ...(pending.suspend.days && { days: pending.suspend.days }) });

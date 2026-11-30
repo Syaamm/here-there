@@ -12,8 +12,26 @@
 .ov-bottom .list-item { padding: 12px 12px; }
 .ov-bottom .state { padding: 24px 16px; margin: 0 12px 12px; }
 /* the dashboard fits on one screen: no scrollbar (it still scrolls on small screens, just without the bar) */
-.page-body:has(> .ov-top) { scrollbar-width: none; }
-.page-body:has(> .ov-top)::-webkit-scrollbar { display: none; }
+.page-body:has(> .ov) { scrollbar-width: none; }
+.page-body:has(> .ov)::-webkit-scrollbar { display: none; }
+
+/* wide screens: the chart is as tall as the window allows (never less than 140px, never more than 400px), so the dashboard fits
+   a tall window without scrolling and scrolls normally on a short one */
+@media (min-width: 1101px) {
+  .ov-top .trend-plot { height: clamp(140px, calc(100vh - 660px), 400px); }
+}
+@media (min-width: 1101px) and (max-height: 820px) {
+  .ov-tiles > .ov-rep, .ov-tiles > .ov-ver { padding: 12px 16px; }
+  .ov-big { font-size: 32px; padding: 0 0 6px; }
+  .ov-bottom .card.flat > .card-head { padding: 14px 20px 0; }
+  .ov-bottom .card.flat .items { padding: 0 20px 14px; gap: 6px; }
+  .ov-bottom .list-item { padding: 8px 12px; }
+  .ov-bottom .card { padding-top: 14px; padding-bottom: 14px; }
+  .ov-bottom .card-head { min-height: 28px; margin-bottom: 8px; }
+  .cat-list { gap: 8px; }
+  .cat-top { margin-bottom: 4px; }
+  .trend-key { min-height: 34px; padding: 0 12px; }
+}
 
 .trend { display: grid; gap: 12px; }
 .trend-legend { display: flex; flex-wrap: wrap; gap: 12px; }

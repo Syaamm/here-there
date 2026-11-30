@@ -169,7 +169,7 @@ export function OverviewPage({ go, openReport }: { go: (p: string) => void; open
       {!ready && !error && <Loading rows={8} />}
       {data && ready && (
         // dimmed while a refresh runs, or while the newly chosen days load (the old numbers stay until the new ones are in)
-        <div className={refresh.busy || changingDays ? 'stack refreshable refreshing' : 'stack refreshable'} aria-busy={refresh.busy || changingDays}>
+        <div className={refresh.busy || changingDays ? 'stack ov refreshable refreshing' : 'stack ov refreshable'} aria-busy={refresh.busy || changingDays}>
           <div className="ov-top">
             <div className="ov-tiles">
               <button className="ov-rep" onClick={() => go('reports')}>

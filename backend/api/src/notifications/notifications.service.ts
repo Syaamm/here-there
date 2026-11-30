@@ -37,7 +37,8 @@ export class NotificationsService {
     const product = productOf(type, data);
     if (product && data) data.product = product;
     // the push opens the exact thing the alert is about (see alert-url.ts); the inbox when it is about nothing in particular
-    const url = alertUrl(type, data) ?? '/inbox';
+    const baseUrl = alertUrl(type, data) ?? '/inbox';
+    const withId = (id: string) => `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}nid=${id}`;
     // Repeats are grouped: if this person already has an unread alert of this kind about the same thing, it is updated with
     // a count instead of a second one being added (many messages in one chat, a plan edited several times in a row).
     if (opts.group) {
@@ -52,7 +53,7 @@ export class NotificationsService {
         // it moves back to the top of the list, so a chat that is still busy is not buried under older alerts
         await this.prisma.notification.update({ where: { id: existing.id }, data: { title: newTitle, body, data: JSON.stringify(merged), createdAt: new Date() } });
         this.live.send(userId, { type: 'alerts-changed' });
-        if (type !== 'chat_message') this.push.queue(userId, { title: newTitle, body, url, alert: { type, data }, group: opts.group.marker });
+        if (type !== 'chat_message') this.push.queue(userId, { title: newTitle, body, url: withId(existing.id), alert: { type, data }, group: opts.group.marker });
         return;
       }
     }
@@ -63,7 +64,7 @@ export class NotificationsService {
     // cannot count on the phone's push to draw it shows the banner itself, but only when this is true
     const push = type !== 'chat_message' && (await this.push.allows(userId, type, data));
     this.live.send(userId, { type: 'notification', notification: { id: n.id, type, title, body, data: data ?? null, createdAt: n.createdAt, push } });
-    if (type !== 'chat_message') this.push.queue(userId, { title, body, url, alert: { type, data }, ...(opts.group ? { group: opts.group.marker } : {}) });
+    if (type !== 'chat_message') this.push.queue(userId, { title, body, url: withId(n.id), alert: { type, data }, ...(opts.group ? { group: opts.group.marker } : {}) });
   }
 
   /**

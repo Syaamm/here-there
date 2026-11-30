@@ -61,7 +61,7 @@ export function TrendChart({ days, lines, title }: { days: string[]; lines: Tren
   const { ref, w, h } = useSize<HTMLDivElement>();
   const line = lines.find((l) => l.key === pick) ?? lines[0];
   const W = Math.max(280, w);
-  const H = Math.max(180, h);
+  const H = Math.max(120, h);
   const m = { l: 40, r: 18, t: 14, b: 32 };
   const n = Math.max(1, days.length);
   const values = days.map((_, i) => line?.values[i] ?? 0);

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Switch, View } from 'react-native';
-import { Text } from '@/components/ScaledText';
+import { Text, TextInput } from '@/components/ScaledText';
 import { AccountRow, RoundCard } from '@/components/ProfileParts';
 import { Empty, ErrorBanner, Screen, Spinner, Txt } from '@/components/ui';
 import { get, put } from '@/lib/api';
@@ -10,7 +10,7 @@ import { localeTag, useT } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { showToast } from '@/lib/toast';
 import { timeText } from '@/lib/format';
-
+
 import { sc, sp } from '@/lib/scale';
 type Group = { key: string; label: string; text: string; push: boolean };
 type Quiet = { enabled: boolean; start: string; end: string; timezone: string };
@@ -41,13 +41,58 @@ const shown = (v: string) => {
   return timeText(d);
 };
 
+/** In English times have AM and PM (and an hour from 1 to 12); in Italian they are 24-hour. The same rule as every other time in the app. */
+const twelveHour = () => /[AP]M/i.test(shown('13:00'));
+
 /**
- * One time with a big minus and plus: a tap moves it 15 minutes, holding keeps it moving (faster the longer it is held), so
- * getting from 22:00 to 07:00 is one press, not thirty-six taps.
+ * One time: an hour box, a minutes box and (in 12-hour time) an AM | PM switch, with a minus and a plus either side. Type the hour and
+ * the minutes, or tap AM or PM, or use the buttons: a tap moves the time 15 minutes, holding keeps it moving (faster the longer
+ * it is held), so getting from 22:00 to 07:00 is one press, not thirty-six taps.
  */
 function TimeStep({ label, value, disabled, onChange }: { label: string; value: string; disabled: boolean; onChange: (v: string) => void }) {
   const { c } = useTheme();
   const { t } = useT();
+  const twelve = twelveHour();
+  const total = toMin(value);
+  const h24 = Math.floor(total / 60);
+  const mins = total % 60;
+  const pm = h24 >= 12;
+  const hourShown = twelve ? String(h24 % 12 || 12) : String(h24).padStart(2, '0');
+  const minShown = String(mins).padStart(2, '0');
+  // while a box is being typed in it shows what is typed; otherwise what the time is
+  const [hourDraft, setHourDraft] = useState<string | null>(null);
+  const [minDraft, setMinDraft] = useState<string | null>(null);
+  const minRef = useRef<{ focus: () => void } | null>(null);
+
+  const bad = () => showToast(twelve ? t('Hours go from 1 to 12, minutes from 00 to 59.') : t('Hours go from 0 to 23, minutes from 00 to 59.'), 'error');
+  const finishHour = () => {
+    if (hourDraft === null) return;
+    const text = hourDraft.trim();
+    setHourDraft(null);
+    if (!text) return; // nothing typed: it stays
+    const n = Number(text);
+    if (!/^\d{1,2}$/.test(text)) return bad();
+    if (twelve) {
+      if (n >= 1 && n <= 12) onChange(fromMin(((n % 12) + (pm ? 12 : 0)) * 60 + mins)); // keeps AM or PM
+      else if (n === 0 || (n >= 13 && n <= 23)) onChange(fromMin(n * 60 + mins)); // typed as 24-hour: AM or PM follows
+      else bad();
+    } else if (n >= 0 && n <= 23) onChange(fromMin(n * 60 + mins));
+    else bad();
+  };
+  const finishMin = () => {
+    if (minDraft === null) return;
+    const text = minDraft.trim();
+    setMinDraft(null);
+    if (!text) return;
+    const n = Number(text);
+    if (!/^\d{1,2}$/.test(text) || n > 59) return bad();
+    onChange(fromMin(h24 * 60 + n));
+  };
+  const setPm = (wantPm: boolean) => {
+    if (disabled || wantPm === pm) return;
+    onChange(fromMin(total + (wantPm ? 720 : -720)));
+  };
+
   const latest = useRef(value);
   latest.current = value;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,6 +118,7 @@ function TimeStep({ label, value, disabled, onChange }: { label: string; value: 
     };
     timer.current = setTimeout(again, 420);
   };
+  // small ghost buttons either side of the time: a tap moves 15 minutes, holding keeps going
   const btn = (name: 'remove' | 'add', delta: number, what: string) => (
     <Pressable
       accessibilityRole="button"
@@ -80,20 +126,75 @@ function TimeStep({ label, value, disabled, onChange }: { label: string; value: 
       accessibilityHint={t('Hold to keep going')}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={6}
+      hitSlop={8}
       onPressIn={() => hold(delta)}
       onPressOut={stop}
-      style={({ pressed }) => [{ width: sc(52), height: sc(52), borderRadius: sc(26), alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, opacity: disabled ? 0.45 : 1 }, pressed && { transform: [{ scale: 0.94 }] }]}
+      style={({ pressed }) => [{ width: sc(34), height: sc(34), borderRadius: sc(17), alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.line }, pressed && { backgroundColor: c.sand }]}
     >
-      <Ionicons name={name} size={sc(22)} color={c.forest} />
+      <Ionicons name={name} size={sc(17)} color={c.forest} />
+    </Pressable>
+  );
+  // the hour and the minutes are plain figures with a hairline under them; the line turns dark while typing
+  const field = (focused: boolean) => ({ width: sc(36), paddingVertical: sc(4), paddingHorizontal: 0, color: c.text, fontSize: 20, fontWeight: '600' as const, textAlign: 'center' as const, borderBottomWidth: focused ? 2 : 1, borderBottomColor: focused ? c.forest : c.line });
+  const half = (text: string, on: boolean, wantPm: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${text}, ${label}`}
+      accessibilityState={{ selected: on, disabled }}
+      disabled={disabled}
+      hitSlop={4}
+      onPress={() => setPm(wantPm)}
+      style={{ paddingHorizontal: sc(9), paddingVertical: sc(6), borderRadius: sc(8), backgroundColor: on ? c.forest : 'transparent' }}
+    >
+      <Text style={{ color: on ? '#fff' : c.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 }}>{text}</Text>
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: sp(12), minHeight: sc(64) }}>
-      <Txt variant="label" color={c.muted} style={{ width: sc(52), fontSize: 12 }}>{label}</Txt>
+    <View style={{ paddingVertical: sp(12), gap: sp(8), opacity: disabled ? 0.4 : 1 }}>
+      <Text style={{ color: c.muted, fontSize: 13, fontWeight: '500' }}>{label}</Text>
+      {/* wraps rather than overflows: on a narrow screen or with large text the AM | PM switch drops to a second line */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: sp(8), rowGap: sp(10) }}>
       {btn('remove', -STEP, t('Earlier, {label}', { label }))}
-      <Text accessibilityRole="text" accessibilityLabel={`${label} ${shown(value)}`} style={{ flex: 1, color: c.text, fontWeight: '700', fontSize: 22, lineHeight: 28, textAlign: 'center', opacity: disabled ? 0.5 : 1 }}>{shown(value)}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <TextInput
+          accessibilityLabel={t('Hour, {label}', { label })}
+          editable={!disabled}
+          value={hourDraft ?? hourShown}
+          onChangeText={(x) => setHourDraft(x.replace(/\D/g, '').slice(0, 2))}
+          onFocus={() => setHourDraft(hourShown)}
+          onBlur={finishHour}
+          onSubmitEditing={() => { finishHour(); minRef.current?.focus(); }}
+          keyboardType="number-pad"
+          returnKeyType="next"
+          selectTextOnFocus
+          maxLength={2}
+          style={field(hourDraft !== null)}
+        />
+        <Text style={{ color: c.muted, fontSize: 20, fontWeight: '600', paddingHorizontal: sc(2) }}>:</Text>
+        <TextInput
+          ref={minRef}
+          accessibilityLabel={t('Minutes, {label}', { label })}
+          editable={!disabled}
+          value={minDraft ?? minShown}
+          onChangeText={(x) => setMinDraft(x.replace(/\D/g, '').slice(0, 2))}
+          onFocus={() => setMinDraft(minShown)}
+          onBlur={finishMin}
+          onSubmitEditing={finishMin}
+          keyboardType="number-pad"
+          returnKeyType="done"
+          selectTextOnFocus
+          maxLength={2}
+          style={field(minDraft !== null)}
+        />
+      </View>
+      {twelve ? (
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: sc(2) }}>
+          {half('AM', !pm, false)}
+          {half('PM', pm, true)}
+        </View>
+      ) : null}
       {btn('add', STEP, t('Later, {label}', { label }))}
+      </View>
     </View>
   );
 }
@@ -186,7 +287,7 @@ export default function NotificationSettings() {
             </View>
           </RoundCard>
 
-          <RoundCard style={{ gap: sp(10), paddingVertical: sp(18) }}>
+          <RoundCard style={{ gap: sp(6), paddingVertical: sp(14) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: sp(10), minHeight: sc(44) }}>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" style={{ color: c.text, fontSize: 16, lineHeight: 21, fontWeight: '500' }}>{t('Quiet hours')}</Text>
@@ -194,8 +295,9 @@ export default function NotificationSettings() {
               </View>
               <Switch accessibilityLabel={t('Quiet hours')} value={quietNow!.enabled} onValueChange={(v) => quiet({ enabled: v })} trackColor={{ true: c.green, false: c.line }} thumbColor={Platform.OS === 'android' && !quietNow!.enabled ? c.muted : '#fff'} ios_backgroundColor={c.line} />
             </View>
-            <View style={{ gap: sp(4) }}>
+            <View>
               <TimeStep label={t('From')} value={quietNow!.start} disabled={!quietNow!.enabled} onChange={(v) => quiet({ start: v })} />
+              <View style={{ height: 1, backgroundColor: c.line }} />
               <TimeStep label={t('Until')} value={quietNow!.end} disabled={!quietNow!.enabled} onChange={(v) => quiet({ end: v })} />
             </View>
           </RoundCard>
