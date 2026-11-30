@@ -36,7 +36,7 @@ const COPY = {
     "faq.q3":"Why do I need to verify?","faq.a3":"Only verified adults aged 18+ can create, join or chat. Browsing remains open to everyone.",
     "faq.q4":"What data do you keep?","faq.a4":"For identity checks, LAMIS keeps only the verification result, never identity documents or selfies.",
     "faq.q5":"Which cities?","faq.a5":"Milan, Italy is the pilot city.","faq.q6":"Which languages?","faq.a6":"LAMIS is available in English and Italian.",
-    "footer.privacy":"Privacy","footer.terms":"Terms","footer.contact":"Contact","footer.legal":"18+ only · Privacy first · Terms apply","footer.stores":"Coming soon to the App Store and Google Play"
+    "footer.privacy":"Privacy","footer.terms":"Terms","footer.contact":"Contact","footer.legal":"18+ only · Privacy first · Terms apply","footer.stores":"Coming soon to the App Store and Google Play","footer.getOn":"Get it on","footer.policies":"Policies","footer.privacyPolicy":"Privacy policy","footer.termsConditions":"Terms & conditions","footer.refund":"Refund & cancellation","footer.deletion":"Account deletion","footer.dataSafety":"Data safety","footer.disclaimer":"Disclaimer","footer.support":"Support","footer.downloadOn":"Download on the"
   },
   it: {
     skip:"Vai al contenuto",
@@ -72,7 +72,7 @@ const COPY = {
     "faq.q3":"Perché devo verificarmi?","faq.a3":"Solo gli adulti verificati di almeno 18 anni possono creare, partecipare o chattare. La navigazione resta aperta a tutti.",
     "faq.q4":"Quali dati conservate?","faq.a4":"Per la verifica dell'identità, LAMIS conserva solo il risultato, mai documenti d'identità o selfie.",
     "faq.q5":"In quali città?","faq.a5":"Milano, in Italia, è la città pilota.","faq.q6":"Quali lingue?","faq.a6":"LAMIS è disponibile in inglese e italiano.",
-    "footer.privacy":"Privacy","footer.terms":"Termini","footer.contact":"Contatti","footer.legal":"Solo maggiorenni · Prima la privacy · Si applicano i termini","footer.stores":"In arrivo su App Store e Google Play"
+    "footer.privacy":"Privacy","footer.terms":"Termini","footer.contact":"Contatti","footer.legal":"Solo maggiorenni · Prima la privacy · Si applicano i termini","footer.stores":"In arrivo su App Store e Google Play","footer.getOn":"Disponibile su","footer.policies":"Informative","footer.privacyPolicy":"Informativa sulla privacy","footer.termsConditions":"Termini e condizioni","footer.refund":"Rimborsi e cancellazioni","footer.deletion":"Eliminazione account","footer.dataSafety":"Sicurezza dei dati","footer.disclaimer":"Avvertenze","footer.support":"Assistenza","footer.downloadOn":"Scarica su"
   }
 };
 
