@@ -391,5 +391,7 @@ export const inbox: Record<string, string> = {
   'Search chats': 'Cerca nelle chat',
   'No chats match': 'Nessuna chat corrisponde',
   'Say something…': 'Scrivi qualcosa…',
+  'These dates overlap another plan': 'Queste date si sovrappongono a un altro tuo programma',
+  'Accept anyway': 'Accetta comunque',
   'Hi, {name}': 'Ciao, {name}',
 };

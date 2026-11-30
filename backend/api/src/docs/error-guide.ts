@@ -147,6 +147,7 @@ export const ERROR_GUIDE: Record<string, [string, string]> = {
   NOT_PENDING: ['There is no identity check in progress.', 'Refresh the verification status.'],
   NOT_REJECTED: ['Only a rejected verification can be overturned.', 'Refresh the case.'],
   POLL_CLOSED: ['The poll is closed; votes are no longer taken.', 'Show the final result.'],
+  POLL_DATES_CLASH: ['The member is accepting dates that overlap another plan that holds them. The answer was NOT recorded (an answer is final).', 'Tell them which plan clashes (details.clashes) and ask again with acknowledgeClash: true if they still accept.'],
   TOO_MANY_OPEN_ACTIVITIES: ['The host already has the maximum of upcoming activities (10).', 'Ask them to finish or cancel one.'],
   TOO_MANY_OPEN_POLLS: ['A trip can have only a few open date polls.', 'Ask the organizer to close one.'],
   TRIP_NOT_STARTED: ['The trip has not started yet, so it cannot be ended.', 'Offer End once the first day has come; before that the organizer can cancel it.'],

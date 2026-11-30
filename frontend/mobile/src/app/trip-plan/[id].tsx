@@ -332,7 +332,6 @@ export default function TripPlan() {
           {timeOk ? <Txt variant="small">{t('24-hour time, like 14 and 30')}</Txt> : <Txt variant="small" color={c.danger}>{hh === '' ? t('Type the hour first') : t('Use 24-hour time like 09:30')}</Txt>}
         </View>
         <Field label={t('Note (optional)')} value={note} onChangeText={setNote} multiline maxLength={500} style={{ borderRadius: sc(24), paddingHorizontal: sph(20) }} />
-        <Txt variant="small" color={c.muted}>{t('* Required')}</Txt>
         <Btn title={t('Save')} loading={act.busy} onPress={save} />
       </Sheet>
     </Screen>

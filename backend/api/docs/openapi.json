@@ -4566,6 +4566,15 @@
             }
           },
           {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "activity | trip (default both)",
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -14772,6 +14781,9 @@
                       "accept",
                       "reject"
                     ]
+                  },
+                  "acknowledgeClash": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -14826,7 +14838,7 @@
             }
           },
           "409": {
-            "description": "Conflicts with the current state. Codes: `POLL_CLOSED`",
+            "description": "Conflicts with the current state. Codes: `POLL_CLOSED`, `POLL_DATES_CLASH`",
             "content": {
               "application/json": {
                 "schema": {
@@ -18844,6 +18856,7 @@
               "PLAN_CANCELLED",
               "PLAN_FULL",
               "POLL_CLOSED",
+              "POLL_DATES_CLASH",
               "RATE_LIMITED",
               "REFRESH_IN_PROGRESS",
               "REFRESH_TOKEN_REUSED",
@@ -19685,6 +19698,12 @@
       "status": 409,
       "meaning": "The poll is closed; votes are no longer taken.",
       "clientShould": "Show the final result."
+    },
+    {
+      "code": "POLL_DATES_CLASH",
+      "status": 409,
+      "meaning": "The member is accepting dates that overlap another plan that holds them. The answer was NOT recorded (an answer is final).",
+      "clientShould": "Tell them which plan clashes (details.clashes) and ask again with acknowledgeClash: true if they still accept."
     },
     {
       "code": "REFRESH_IN_PROGRESS",

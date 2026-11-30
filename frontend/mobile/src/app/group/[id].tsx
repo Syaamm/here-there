@@ -44,7 +44,9 @@ export default function GroupInfoScreen() {
   // the picture layer and the back/switch buttons are the same while loading as when loaded, so nothing jumps when the data arrives
   const barTop = statusTop(insets.top) + 8; // where the back arrow and the switch sit
   const barH = barTop + 52; // just below the back arrow and the switch
-  const PHOTO = barH + 230; // the picture layer's full height: picture, title and the line under it
+  // the picture layer's full height: picture, title and the line under it. It grows with the phone's display and text size (a plain 230 left the
+  // title half hidden under the card on a phone set to larger sizes), and has room for a title that wraps onto a second line
+  const PHOTO = barH + sc(262);
   const topBar = (
     // fixed over the page (the picture layer under it does not take touches): back on the left
     <View pointerEvents="box-none" style={{ position: 'absolute', top: barTop, left: gutter, right: gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
