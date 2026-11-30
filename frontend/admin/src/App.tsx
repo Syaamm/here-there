@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { api, getRefreshToken, loadSession, roleLabel, saveSession, setRefreshToken, setToken, setUnauthorizedHandler, STAFF, type Permission, type Role, type Session } from './api';
 import { AuditPage } from './pages/Audit';
 import { ContentPage } from './pages/Content';
@@ -104,8 +105,12 @@ export default function App() {
     } catch {
       /* history unavailable: the page still changes */
     }
-    // the new page simply fades in (motion.css, .page)
-    setLoc({ section, tab });
+    // The browser keeps a picture of the old page on screen until the new one is drawn, then slides the new one in (motion.css, ::view-transition).
+    // Without it the old page vanished for a frame before the new one appeared, which was the "blink".
+    const change = () => setLoc({ section, tab });
+    const vt = (document as unknown as { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
+    if (vt && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) vt.call(document, () => flushSync(change));
+    else change();
   };
   useEffect(() => {
     const onBack = () => (fixOldAddress(), setLoc(readRoute()));
