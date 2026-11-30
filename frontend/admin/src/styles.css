@@ -1079,9 +1079,11 @@ input[type='search']::-webkit-search-cancel-button { display: none !important; }
 .brand-sub { padding-top: 0; padding-bottom: 1px; line-height: 1; }
 
 /* A star after the name of every field that must be filled in; fields with no star are optional. */
-label:has(:required) { grid-template-columns: fit-content(calc(100% - 16px)) 1fr; column-gap: 4px; align-items: first baseline; } /* the words take at most the width minus the star, so the star stays next to them (a long label used to push it to the far edge) */
-label:has(:required)::after { content: '*'; content: '*' / ''; grid-row: 1; grid-column: 2; color: #c0392b; font-weight: 700; line-height: inherit; font-size: inherit; align-self: first baseline; letter-spacing: 0; text-transform: none; }
-label:has(:required) > :not(.sr) { grid-column: 1 / -1; }
+/* the star is a real element (requiredStar.ts) placed right after the words, so it follows the last word even when the label wraps onto two lines;
+   such a label flows as text (words and star on the same line) and the field under it keeps the same 8px gap the grid gave it */
+label:has(> .req-star) { display: block; }
+.req-star { color: #c0392b; font-weight: 700; margin-left: 4px; letter-spacing: 0; text-transform: none; }
+label:has(> .req-star) > .req-star + * { display: block; margin-top: 8px; }
 .req-note { font-size: var(--fs-sm); color: var(--muted); margin: 0; }
 .req-note b { color: #c0392b; }
 

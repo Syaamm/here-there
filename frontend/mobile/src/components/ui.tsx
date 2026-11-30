@@ -880,12 +880,13 @@ export function Banner({ children, tone = 'info', onPress }: { children: ReactNo
 }
 export const ErrorBanner = ({ message }: { message?: string | null }) => (message ? <Banner tone="bad">{message}</Banner> : null);
 
-export function Chip({ label, tone = 'info' }: { label: string; tone?: Tone | 'neutral' }) {
+/** `withBadge`: the same height, padding and text size as TravelStyleBadge, centred, so the two sit side by side as one matched pair. */
+export function Chip({ label, tone = 'info', withBadge }: { label: string; tone?: Tone | 'neutral'; withBadge?: boolean }) {
   const { c } = useTheme();
   const t = { neutral: [c.infoBg, c.infoFg], info: [c.infoBg, c.infoFg], ok: [c.okBg, c.okFg], warn: [c.warnBg, c.warnFg], bad: [c.badBg, c.badFg] }[tone];
   return (
-    <View style={[s.chip, { backgroundColor: t[0] }]}>
-      <Text style={{ color: t[1], fontSize: 12, fontWeight: '700' }}>{label}</Text>
+    <View style={[s.chip, { backgroundColor: t[0] }, withBadge ? { alignSelf: 'flex-start', paddingHorizontal: sph(12), paddingVertical: sp(5), borderWidth: 1, borderColor: 'transparent' } : null]}>
+      <Text style={{ color: t[1], fontSize: 12, fontWeight: withBadge ? '600' : '700', lineHeight: withBadge ? 17 : undefined }}>{label}</Text>
     </View>
   );
 }

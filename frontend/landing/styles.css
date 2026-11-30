@@ -629,3 +629,14 @@ body { font-size: clamp(15px, 0.9rem + 0.25vw, 17px); }
 /* category tags: no colour fills, just a dotted outline (light on the dark HERE card, dark on the ivory THERE card) */
 .mode-card .category-chip { background: transparent; border: 1.5px dotted currentColor; color: rgba(255,255,255,.85); }
 .there-card .category-chip { color: var(--forest); }
+
+/* "See how it works": the underline draws itself from left to right when the page loads, and again each time the link is hovered */
+.text-link-light { position: relative; padding-bottom: 3px; }
+.text-link-light:hover { text-decoration: none; }
+.text-link-light::after { content: ''; position: absolute; left: 0; right: calc(1em + 9px); bottom: 0; height: 2px; border-radius: 2px; background: currentColor; transform-origin: left center; }
+@media (prefers-reduced-motion: no-preference) {
+  .text-link-light::after { animation: link-draw 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) 0.5s backwards; }
+  .text-link-light:hover::after { animation: link-draw-hover 0.7s cubic-bezier(0.22, 0.61, 0.36, 1); }
+  @keyframes link-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes link-draw-hover { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+}

@@ -164,7 +164,7 @@ export default function TripDetail() {
         {/* kept slim like an activity: the essentials only (owner, 2026-11-09) */}
         <Row style={{ gap: sp(8), flexWrap: 'wrap', alignItems: 'center' }}>
           <TravelStyleBadge trip={trip} />
-          {trip.status === 'cancelled' ? <Chip label={t('Cancelled')} tone="bad" /> : trip.status === 'completed' ? <Chip label={t('Completed')} tone="neutral" /> : trip.status === 'confirmed' ? <Chip label={t('Confirmed')} tone="ok" /> : full ? <Chip label={t('Group full')} tone="warn" /> : <Chip label={tn(trip.spotsLeft, '{n} spot left', '{n} spots left')} tone="warn" />}
+          {trip.status === 'cancelled' ? <Chip withBadge label={t('Cancelled')} tone="bad" /> : trip.status === 'completed' ? <Chip withBadge label={t('Completed')} tone="neutral" /> : trip.status === 'confirmed' ? <Chip withBadge label={t('Confirmed')} tone="ok" /> : full ? <Chip withBadge label={t('Group full')} tone="warn" /> : <Chip withBadge label={tn(trip.spotsLeft, '{n} spot left', '{n} spots left')} tone="warn" />}
         </Row>
         <View style={{ gap: sp(10) }}>
           <Text accessibilityRole="header" style={{ color: c.text, fontSize: 22, lineHeight: 28, fontWeight: '700' }}>{trip.title}</Text>

@@ -419,3 +419,38 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .detail-decide > .btn:first-of-type { margin-left: 0; }
   .detail-decide input { min-height: 40px; }
 }
+
+/* Reports (a list card beside a detail card): the search bar is exactly as wide as the list card under it, and the filters start where the
+   detail card starts, so the top row lines up with the two cards (the search used to run on over the detail card's edge).
+   The columns copy the cards' own, so they stay in step at every width. */
+@media (min-width: 1101px) {
+  .page-body:has(> .split) > .toolbar.filterbar { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.1fr); gap: var(--gap); align-items: center; }
+  .page-body:has(> .split) > .toolbar.filterbar > .fb-search { flex: none; min-width: 0; }
+  .page-body:has(> .split) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-start; min-width: 0; }
+}
+@media (min-width: 1001px) and (max-width: 1100px) {
+  .page-body:has(> .split) > .toolbar.filterbar { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.2fr); gap: var(--gap); align-items: center; }
+  .page-body:has(> .split) > .toolbar.filterbar > .fb-search { flex: none; min-width: 0; }
+  .page-body:has(> .split) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-start; min-width: 0; }
+}
+
+/* Reports and the other filter rows: the filters stay in one line (tabs, then the dropdowns side by side: "Both", then "All types" to its right);
+   the dropdowns can be a little narrower so the three fit under the search bar. The search / filters split into the cards' columns is only for
+   wide windows, where the filters really fit beside it. */
+@media (min-width: 701px) {
+  .toolbar.filterbar .fb-filters { flex-wrap: nowrap; }
+  .toolbar.filterbar .fb-filters > .select, .toolbar.filterbar .fb-filters .select { min-width: 120px; flex: 0 1 auto; }
+}
+@media (min-width: 1001px) and (max-width: 1399px) {
+  .page-body:has(> .split) > .toolbar.filterbar { display: flex; }
+  .page-body:has(> .split) > .toolbar.filterbar > .fb-search { flex: 1 1 100%; }
+  .page-body:has(> .split) > .toolbar.filterbar > .fb-filters { margin-left: 0; }
+}
+
+/* Attendance on a tablet or phone: the open list (People or Hosts) takes the full width, like the search and tabs above it
+   (the two-column layout's `align-items: start` was still applied once the cards became one column, so the card shrank to its content) */
+@media (max-width: 1100px) {
+  .page-body.fill > .ns-cols { align-items: stretch; width: 100%; }
+  .ns-cols > .ns-grid, .ns-cols > .ns-hosts-box { width: 100%; min-width: 0; align-self: stretch; }
+  .ns-cols > .ns-grid > .ns-scroll.ns-box { width: 100%; }
+}
