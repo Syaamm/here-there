@@ -276,12 +276,12 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
   // "Open the report" on an appeal: that report, in the Reports list
   useEffect(() => {
     const h = (e: Event) => {
-      const d = (e as CustomEvent<{ id: string }>).detail;
+      const d = (e as CustomEvent<{ id: string; status?: string }>).detail;
       setUserId(null);
       setReportId(null);
       go('reports', 'reports');
-      // a report with an appeal has been decided: it is under "Action taken", selected there
-      setUrlParam('status', 'resolved');
+      // a report with an appeal has been decided: under "Action taken" (the decision stands) or "No action needed" (voided by an accepted appeal)
+      setUrlParam('status', d.status === 'dismissed' ? 'dismissed' : 'resolved');
       setUrlParam('report', d.id);
     };
     window.addEventListener('ht-open-report', h);

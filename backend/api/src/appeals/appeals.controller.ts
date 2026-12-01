@@ -328,14 +328,16 @@ export class AppealsService {
         await liftBans(this.prisma, a.userId);
       } else if (a.kind === 'removal' && a.targetId) await this.restoreListing(a.targetType, a.targetId);
       else if (a.kind === 'report' && a.targetId) {
-        // The report stays under "Action taken", opened from the appeal: a moderator there either voids it (closes it with no action, so it never counts
-        // against the person) or sends it back to be decided again. See changeAfterAppeal. Until then it counts as it did.
-        // (nothing changes here)
+        await this.voidReport(actor, a.targetId, id, note);
       } else if (a.kind === 'warning' && a.targetId) {
         const w = await this.prisma.userWarning.update({ where: { id: a.targetId }, data: { withdrawnAt: new Date() } });
         if (w.messageId) await this.prisma.message.updateMany({ where: { id: w.messageId, moderationState: 'removed' }, data: { moderationState: 'ok', removedBy: null, removedReason: null, removedAt: null } });
+        const rid = await this.reportIdOf(a);
+        if (rid) await this.voidReport(actor, rid, id, note);
       } else if (a.kind === 'message' && a.targetId) {
         await this.prisma.message.updateMany({ where: { id: a.targetId, moderationState: 'removed' }, data: { moderationState: 'ok', removedBy: null, removedReason: null, removedAt: null } });
+        const rid = await this.reportIdOf(a);
+        if (rid) await this.voidReport(actor, rid, id, note);
       }
     }
     const now = new Date();
@@ -356,26 +358,16 @@ export class AppealsService {
   }
 
   /**
-   * After an accepted appeal, a moderator changes what was done on the report, from the report itself: "void" closes it with no action (nothing
-   * counts against the person's reliability), "reopen" puts it back in the queue to be decided again. Either way the warning given on it is
-   * withdrawn and a message hidden for it is shown again. Only a decided report with an accepted appeal can be changed, and only once.
+   * An accepted appeal voids the report it is about: the report is closed with no action (so it never counts against the person's reliability), the
+   * warning given on it is withdrawn and a message hidden for it is shown again. A report that is not "action taken" is left as it is.
    */
-  async changeAfterAppeal(actor: User, reportId: string, body: unknown) {
-    const { mode, note } = parse(z.object({ mode: z.enum(['void', 'reopen']), note: z.string().trim().max(500).optional() }), body);
+  private async voidReport(actor: User, reportId: string, appealId: string, note: string) {
     const r = await this.prisma.report.findUnique({ where: { id: reportId }, select: { status: true, targetType: true, targetId: true } });
-    if (!r) throw E.notFound('Report');
-    if (r.status !== 'resolved') throw E.conflict('NOTHING_TO_APPEAL', 'Only a report with action taken can be changed after an appeal');
-    const warnIds = (await this.prisma.userWarning.findMany({ where: { reportId }, select: { id: true } })).map((w) => w.id);
-    const accepted = await this.prisma.appeal.findFirst({ where: { state: 'upheld', kind: { in: ['report', 'warning', 'message'] }, targetId: { in: [reportId, ...warnIds, ...(r.targetType === 'message' ? [r.targetId] : [])] } } });
-    if (!accepted) throw E.conflict('NOTHING_TO_APPEAL', 'This report has no accepted appeal');
-    await this.prisma.report.update({
-      where: { id: reportId },
-      data: mode === 'void' ? { status: 'dismissed', resolution: note || 'Voided after an accepted review', assignedTo: actor.id, resolvedAt: new Date() } : { status: 'open', resolution: null, resolvedAt: null, assignedTo: null, reopenedAt: new Date(), escalatedAt: null },
-    });
+    if (!r || r.status !== 'resolved') return;
+    await this.prisma.report.update({ where: { id: reportId }, data: { status: 'dismissed', resolution: note || 'Voided after an accepted review', assignedTo: actor.id, resolvedAt: new Date() } });
     await this.prisma.userWarning.updateMany({ where: { reportId, withdrawnAt: null }, data: { withdrawnAt: new Date() } });
     if (r.targetType === 'message') await this.prisma.message.updateMany({ where: { id: r.targetId, moderationState: 'removed' }, data: { moderationState: 'ok', removedBy: null, removedReason: null, removedAt: null } });
-    await this.audit.log(actor.id, mode === 'void' ? 'report.voided' : 'report.reopened', 'report', reportId, { appealId: accepted.id, ...(note ? { note } : {}) });
-    return { ok: true, status: mode === 'void' ? 'dismissed' : 'open' };
+    await this.audit.log(actor.id, 'report.voided', 'report', reportId, { appealId });
   }
 
   /** Puts a removed listing back, unless it is already over. */
@@ -434,12 +426,5 @@ export class AppealsController {
   @Post('admin/appeals/:id/decision')
   decide(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     return this.appeals.decide(actor, id, body);
-  }
-
-  @Staff(...STAFF)
-  @Perm('reports')
-  @Post('admin/reports/:id/change-after-appeal')
-  changeAfterAppeal(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
-    return this.appeals.changeAfterAppeal(actor, id, body);
   }
 }

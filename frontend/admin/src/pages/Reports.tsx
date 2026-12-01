@@ -182,11 +182,6 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
         throw e;
       }
     });
-  // after an accepted appeal: void the report (no action, so it never counts against the person) or send it back to be decided again
-  const change = async (r: R, mode: 'void' | 'reopen') => {
-    const note = await askText(mode === 'void' ? 'Void this report' : 'Decide this report again', { label: mode === 'void' ? 'Why (kept with the report)' : 'Why it is decided again (kept with the report)', confirm: mode === 'void' ? 'Void report' : 'Reopen report' });
-    if (note) act.run(() => post('/v1/admin/reports/' + r.id + '/change-after-appeal', { mode, note }));
-  };
   const restore = (r: R) => act.run(() => post('/v1/admin/messages/' + r.message!.id + '/restore'));
 
   const [sel, setSel] = useUrlParam<string>('report');
@@ -292,7 +287,7 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
             {!focusId && <PageBar page={data?.page ?? 1} pages={data?.pages ?? 1} total={data?.total ?? items.length} noun={['report', 'reports']} onPage={(p) => (setJump(null), setPageNo(p))} busy={loading} />}
           </section>
           <section className="split-detail" aria-label="Report">
-            {selected &&<Detail key={selected.id} r={selected} mod={mod} busy={act.busy} openUser={openUser} from={`report:${selected.id}:${status}`} canSeePeople={me.role === 'admin' || !!me.permissions?.includes('users')} me={me} onResolve={resolve} onRestore={restore} onChange={change} />}
+            {selected &&<Detail key={selected.id} r={selected} mod={mod} busy={act.busy} openUser={openUser} from={`report:${selected.id}:${status}`} canSeePeople={me.role === 'admin' || !!me.permissions?.includes('users')} me={me} onResolve={resolve} onRestore={restore} />}
           </section>
         </div>
       )}
@@ -300,7 +295,7 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
   );
 }
 
-function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: (id: string, from?: string) => void; from: string; canSeePeople: boolean; onResolve: (r: R, s: 'resolved' | 'dismissed', note: string, pending?: { hide?: string; warn?: string; verify?: string; suspend?: { days?: number; reason: string } }) => void; onRestore: (r: R) => void; onChange: (r: R, mode: 'void' | 'reopen') => void }) {
+function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: (id: string, from?: string) => void; from: string; canSeePeople: boolean; onResolve: (r: R, s: 'resolved' | 'dismissed', note: string, pending?: { hide?: string; warn?: string; verify?: string; suspend?: { days?: number; reason: string } }) => void; onRestore: (r: R) => void }) {
   const { r, mod, busy } = p;
   const [note, setNote] = useState('');
   const active = activeOf(r);
@@ -363,7 +358,7 @@ function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: 
         <PersonCard title="Reported by" id={r.reporter.id} name={byOf(r)} canOpen={p.canSeePeople} onOpen={p.openUser ? () => p.openUser!(r.reporter.id, p.from) : undefined} />
       </div>
 
-      <WhatHappened id={r.id} onChange={mod ? (m) => p.onChange(r, m) : undefined} busy={busy} />
+      <WhatHappened id={r.id} />
 
       {r.target ? (
         <div className="box">
@@ -502,7 +497,7 @@ function EvidenceBox({ e }: { e: Evidence }) {
   );
 }
 
-type Info = { appealAccepted?: boolean; reopened?: boolean; target: { type: string; title: string; lines: string[]; state?: string | null } | null; reporter: { filed: number; actionTaken: number; noAction: number }; closing: { status: string; note: string | null; at: string | null } | null; actions: { at: string; by: string; text: string }[]; events: { at: string; action: string; by: string }[] };
+type Info = { reopened?: boolean; target: { type: string; title: string; lines: string[]; state?: string | null } | null; reporter: { filed: number; actionTaken: number; noAction: number }; closing: { status: string; note: string | null; at: string | null } | null; actions: { at: string; by: string; text: string }[]; events: { at: string; action: string; by: string }[] };
 /** Each step the system recorded, as a sentence. What was done (warning, hidden message, suspension) comes from `actions`, in the person's own words. */
 const STEP: Record<string, string> = {
   'report.resolved': 'Closed the report: action taken',
@@ -513,7 +508,7 @@ const STEP: Record<string, string> = {
   'report.urgent_alerted': 'Staff were alerted that this is urgent',
 };
 /** The facts behind a report, read from the server: what was reported, the reporter's record, and each step taken. */
-function WhatHappened({ id, onChange, busy }: { id: string; onChange?: (mode: 'void' | 'reopen') => void; busy?: boolean }) {
+function WhatHappened({ id }: { id: string }) {
   const info = useLoad(() => get<Info>('/v1/admin/reports/' + id), [id]);
   const d = info.data;
   if (info.error) return <p className="small muted">Could not load the full details.</p>;
@@ -521,22 +516,6 @@ function WhatHappened({ id, onChange, busy }: { id: string; onChange?: (mode: 'v
   const nice = (l: string) => l.replace(/(\d{4}-\d{2}-\d{2}T[\d:.]+Z)/g, (m) => fmt(m));
   return (
     <>
-      {d.appealAccepted && (
-        <div className="box">
-          <span className="label">Appeal accepted</span>
-          <p className="small">The person asked for a review and it was accepted. Change what was done: void this report (it closes with no action and never counts against their reliability), or send it back to be decided again. Either way the warning and any hidden message are undone.</p>
-          {onChange ? (
-            <div className="actions-bar" style={{ marginTop: 8 }}>
-              <button className="btn primary" disabled={busy} onClick={() => onChange('void')}>
-                Void the report
-              </button>
-              <button className="btn" disabled={busy} onClick={() => onChange('reopen')}>
-                Decide again
-              </button>
-            </div>
-          ) : null}
-        </div>
-      )}
       {d.reopened && (
         <div className="box">
           <span className="label">Reopened after an appeal</span>
