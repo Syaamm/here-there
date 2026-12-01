@@ -39,8 +39,8 @@ async function main() {
   // On a live system this makes only the admin, and only with a password of your own: the demo people below all share
   // passwords written in this file, and the default admin password is public.
   if (process.env.NODE_ENV === 'production') {
-    if (adminPassword === DEFAULT_ADMIN_PASSWORD || adminPassword.length < 14)
-      throw new Error('In production, set ADMIN_PASSWORD to your own password of at least 14 characters (the default is public).');
+    if (adminPassword === DEFAULT_ADMIN_PASSWORD || adminPassword.length < 5)
+      throw new Error('In production, set ADMIN_PASSWORD to your own password of at least 5 characters (the default is public).');
     await user(adminEmail, 'Admin', adminPassword, { role: 'admin' });
     console.log(`Admin ${adminEmail} is ready. Demo people and sample activities are not created in production.`);
     return;
