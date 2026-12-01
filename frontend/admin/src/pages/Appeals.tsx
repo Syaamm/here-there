@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { HubContext } from './reportsHubContext';
 import { can, get, post, type Session } from '../api';
-import { askText, cap, Avatar, Chip, Empty, ErrorBanner, FilterBar, fmt, Icon, Loading, Page, PageBar, ProofImages, Search, Segmented, setUrlParam, urlParam, useAction, useLoad, usePaneHistory, type Tone } from '../ui';
+import { askText, cap, Avatar, Chip, Empty, ErrorBanner, fmt, Icon, Loading, PageBar, ProofImages, Segmented, setUrlParam, urlParam, useAction, useLoad, usePaneHistory, type Tone } from '../ui';
 
 type Appeal = {
   id: string;
@@ -66,12 +68,8 @@ function lines(a: Appeal): [string, string][] {
 export function AppealsPage({ me, openUser }: { me: Session; openUser?: (id: string, from?: string) => void }) {
   const [view, setView] = useState<View>(() => (['open', 'upheld', 'rejected'].includes(urlParam('astate') ?? '') ? (urlParam('astate') as View) : 'open'));
   const want = useRef<string | null>(urlParam('appeal')); // opened from a report's "View appeal"
-  const [q, setQ] = useState('');
-  const [term, setTerm] = useState('');
-  useEffect(() => {
-    const t = setTimeout(() => setTerm(q.trim()), 350);
-    return () => clearTimeout(t);
-  }, [q]);
+  // the search words and the filter row's place come from ReportsHub (the search bar is shared with the Reports tab)
+  const { term, slot } = useContext(HubContext);
   const [pageNo, setPageNo] = useState(1);
   const [sel, setSel] = useState<string | null>(null);
   const [pane, setPane] = useState<'list' | 'detail'>('list');
@@ -106,8 +104,9 @@ export function AppealsPage({ me, openUser }: { me: Session; openUser?: (id: str
   const canDecide = (a: Appeal) => (a.kind === 'verification' ? can.trust(me.role) : can.moderate(me.role));
 
   return (
-    <Page fill title="Appeals">
-      <FilterBar search={<Search label="Search appeals by person" onEnter={() => setTerm(q.trim())} placeholder="Search by name or email" value={q} onChange={setQ} />}>
+    <>
+      {slot &&
+        createPortal(
         <Segmented
           label="Appeals"
           value={view}
@@ -117,8 +116,9 @@ export function AppealsPage({ me, openUser }: { me: Session; openUser?: (id: str
             { id: 'upheld', label: 'Accepted' },
             { id: 'rejected', label: 'Rejected' },
           ]}
-        />
-      </FilterBar>
+        />,
+        slot,
+      )}
       <ErrorBanner message={first.error ?? act.error} onRetry={first.reload} />
       {first.loading && !first.data && <Loading rows={5} />}
       {first.data && items.length === 0 && <Empty>{term ? `No appeals match “${term}”.` : 'No appeals.'}</Empty>}
@@ -238,6 +238,6 @@ export function AppealsPage({ me, openUser }: { me: Session; openUser?: (id: str
           </section>
         </div>
       )}
-    </Page>
+    </>
   );
 }

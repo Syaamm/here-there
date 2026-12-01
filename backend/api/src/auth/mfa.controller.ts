@@ -163,6 +163,7 @@ export class MfaController {
   constructor(
     private readonly mfa: MfaService,
     private readonly sessions: SessionService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get('me/mfa')
@@ -196,6 +197,7 @@ export class MfaController {
   async verify(@Body() body: unknown, @Headers('user-agent') ua?: string) {
     const { user, how } = await this.mfa.complete(body);
     const tokens = await this.sessions.issue(user, ua);
+    await this.audit.log(user.id, 'session.login', 'user', user.id, { twoStep: how }).catch(() => undefined);
     return { ...tokens, usedRecoveryCode: how === 'recovery', user: { id: user.id, email: user.email, role: user.role, profile: user.profile && { displayName: user.profile.displayName } } };
   }
 }

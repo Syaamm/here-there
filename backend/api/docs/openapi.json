@@ -3387,10 +3387,11 @@
         "tags": [
           "Admin console"
         ],
-        "summary": "Every category, turned off ones too, with how many activities or trips use it (administrators)",
+        "summary": "Every category, turned off ones too, with how many activities or trips use it (staff and administrators)",
         "operationId": "CategoriesAdmin_list",
-        "description": "Staff only. Roles: admin.",
+        "description": "Staff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "parameters": [
@@ -3457,10 +3458,11 @@
         "tags": [
           "Admin console"
         ],
-        "summary": "Add an activity (here) or travel (there) category (administrators)",
+        "summary": "Add an activity (here) or travel (there) category (staff and administrators)",
         "operationId": "CategoriesAdmin_create",
-        "description": "Staff only. Roles: admin.",
+        "description": "Staff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "requestBody": {
@@ -3562,10 +3564,11 @@
         "tags": [
           "Admin console"
         ],
-        "summary": "Remove a category nothing uses; a used one is turned off instead (administrators)",
+        "summary": "Remove a category nothing uses; a used one is turned off instead (staff and administrators)",
         "operationId": "CategoriesAdmin_remove",
-        "description": "Staff only. Roles: admin.",
+        "description": "Staff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "parameters": [
@@ -3638,10 +3641,11 @@
         "tags": [
           "Admin console"
         ],
-        "summary": "Rename a category, change its emoji or colour, move it (position) or turn it on or off (administrators)",
+        "summary": "Rename a category, change its emoji or colour, move it (position) or turn it on or off (staff and administrators)",
         "operationId": "CategoriesAdmin_update",
-        "description": "Staff only. Roles: admin.",
+        "description": "Staff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "parameters": [
@@ -3759,10 +3763,11 @@
         "tags": [
           "Admin console"
         ],
-        "summary": "Remove the picture of a category; the app then shows its emoji on its colour (administrators)",
+        "summary": "Remove the picture of a category; the app then shows its emoji on its colour (staff and administrators)",
         "operationId": "CategoriesAdmin_clearImage",
-        "description": "Staff only. Roles: admin.",
+        "description": "Staff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "parameters": [
@@ -3825,10 +3830,11 @@
         "tags": [
           "Admin console"
         ],
-        "summary": "Upload the picture of a category (administrators)",
+        "summary": "Upload the picture of a category (staff and administrators)",
         "operationId": "CategoriesAdmin_setImage",
-        "description": "The request body is the raw image (Content-Type image/jpeg, image/png or image/webp, 6 MB at most), not JSON. It is cropped square and kept as a small webp.\n\nStaff only. Roles: admin.",
+        "description": "The request body is the raw image (Content-Type image/jpeg, image/png or image/webp, 6 MB at most), not JSON. It is cropped square and kept as a small webp.\n\nStaff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "parameters": [
@@ -4551,8 +4557,9 @@
         ],
         "summary": "Attendance records: waiting, disputed, upheld, overturned, or all",
         "operationId": "Reliability_adminList",
-        "description": "Staff only. Roles: admin.",
+        "description": "Staff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "parameters": [
@@ -4645,8 +4652,9 @@
         ],
         "summary": "Uphold or overturn a no-show note (any note, to fix mistakes)",
         "operationId": "Reliability_decide",
-        "description": "Staff only. Roles: admin.",
+        "description": "Staff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "parameters": [
@@ -4819,8 +4827,9 @@
         ],
         "summary": "Everything the Overview dashboard shows",
         "operationId": "Admin_overview",
-        "description": "Staff only. Roles: admin.",
+        "description": "Staff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "parameters": [
@@ -18738,6 +18747,7 @@
           "code": {
             "type": "string",
             "enum": [
+              "ACCOUNT_DELETED",
               "ACCOUNT_EXISTS",
               "ACCOUNT_SUSPENDED",
               "ACTIVITY_CANCELLED",
@@ -19362,6 +19372,12 @@
       "status": 405,
       "meaning": "That URL does not accept this HTTP method.",
       "clientShould": "Fix the client."
+    },
+    {
+      "code": "ACCOUNT_DELETED",
+      "status": 409,
+      "meaning": "The person deleted their account, so their identity check or appeal can no longer be decided (it has been taken off the lists).",
+      "clientShould": "Refresh the list."
     },
     {
       "code": "ACCOUNT_EXISTS",

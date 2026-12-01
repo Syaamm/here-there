@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
 import { api, getRefreshToken, loadSession, roleLabel, saveSession, setRefreshToken, setToken, setUnauthorizedHandler, STAFF, type Permission, type Role, type Session } from './api';
 import { AuditPage } from './pages/Audit';
 import { ContentPage } from './pages/Content';
-import { AppealsPage } from './pages/Appeals';
 import { NoShowsPage } from './pages/NoShows';
+import { ReportsHub } from './pages/ReportsHub';
 import { OverviewPage } from './pages/Overview';
 import { ChoosePassword } from './pages/ChoosePassword';
-import { ReportsPage } from './pages/Reports';
 import { SecurityPage } from './pages/Security';
 import { SettingsHome } from './pages/SettingsHome';
 import { IntegrationsPage } from './pages/Integrations';
@@ -20,16 +18,19 @@ import lamisMark from './assets/lamis-mark-light.svg';
 import { Avatar, Chip, clearLoadCache, DialogHost, errMsg, ErrorBanner, urlParam, Icon, Loading, setUrlParam, PageFrame, PageMeta, PopMenu, Tabs, useLoad, type IconName } from './ui';
 
 // ---------------------------------------------------------------- sections and their tabs
-type SectionId = 'dashboard' | 'reports' | 'verification' | 'users' | 'content' | 'team' | 'settings' | 'audit';
+type SectionId = 'dashboard' | 'reports' | 'verification' | 'users' | 'content' | 'attendance' | 'team' | 'settings' | 'audit';
 type Tab = { id: string; label: string; admin?: boolean; perm?: Permission };
-type Section = { id: SectionId; label: string; icon: IconName; group: string; tabs?: Tab[]; admin?: boolean; perm?: Permission };
+/** `perm`: the permission that opens it; a list means any one of them (Reports opens for Reports or for Content, because Attendance goes with Content). */
+type Section = { id: SectionId; label: string; icon: IconName; group: string; tabs?: Tab[]; admin?: boolean; perm?: Permission | Permission[] };
 
 const SECTIONS: Section[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: 'overview', group: 'Decide', admin: true },
-  { id: 'reports', label: 'Reports', icon: 'flag', group: 'Decide', perm: 'reports', tabs: [{ id: 'reports', label: 'Reports' }, { id: 'appeals', label: 'Appeals' }, { id: 'noshows', label: 'Attendance', admin: true }] },
+  { id: 'dashboard', label: 'Dashboard', icon: 'overview', group: 'Decide' },
+  { id: 'reports', label: 'Reports', icon: 'flag', group: 'Decide', perm: 'reports', tabs: [{ id: 'reports', label: 'Reports' }, { id: 'appeals', label: 'Appeals' }] },
   { id: 'verification', label: 'Verification', icon: 'shield', group: 'Decide', perm: 'verification' },
   { id: 'users', label: 'Users', icon: 'users', group: 'Community', perm: 'users' },
   { id: 'content', label: 'Content', icon: 'layers', group: 'Community', perm: 'content' },
+  // Attendance has its own place in the menu and goes with the Content permission: staff who may open Content may also see who did not come
+  { id: 'attendance', label: 'Attendance', icon: 'check', group: 'Community', perm: 'content' },
   { id: 'team', label: 'Staff', icon: 'userPlus', group: 'Team', admin: true },
   { id: 'settings', label: 'Settings', icon: 'settings', group: 'Setup', tabs: [{ id: 'overview', label: 'Overview' }, { id: 'security', label: 'Two-step sign-in' }, { id: 'integrations', label: 'Integrations', admin: true }] },
   { id: 'audit', label: 'Audit log', icon: 'clock', group: 'Setup', admin: true },
@@ -37,7 +38,10 @@ const SECTIONS: Section[] = [
 
 /** What this account may open: an admin everything; staff only the parts an admin allowed. */
 const allowed = (role: Role, perms: Permission[]) => {
-  const ok = (x: { admin?: boolean; perm?: Permission }) => role === 'admin' || (!x.admin && (!x.perm || perms.includes(x.perm)));
+  const ok = (x: { admin?: boolean; perm?: Permission | Permission[] }) => {
+    const need = ([] as Permission[]).concat(x.perm ?? []);
+    return role === 'admin' || (!x.admin && (need.length === 0 || need.some((p) => perms.includes(p))));
+  };
   return SECTIONS.filter(ok)
     .map((s) => ({ ...s, tabs: s.tabs?.filter(ok) }))
     .filter((s) => !s.tabs || s.tabs.length > 0);
@@ -61,6 +65,7 @@ if (typeof window !== 'undefined') fixOldAddress();
 const readRoute = () => {
   const rest = window.location.pathname.startsWith(BASE) ? window.location.pathname.slice(BASE.length) : '';
   const [s, t] = rest.split('/').filter(Boolean);
+  if (s === 'reports' && t === 'noshows') return { section: 'attendance' as SectionId, tab: '' }; // Attendance used to be a tab of Reports
   return { section: (s || 'dashboard') as SectionId, tab: t || '' };
 };
 
@@ -105,12 +110,9 @@ export default function App() {
     } catch {
       /* history unavailable: the page still changes */
     }
-    // The browser keeps a picture of the old page on screen until the new one is drawn, then slides the new one in (motion.css, ::view-transition).
-    // Without it the old page vanished for a frame before the new one appeared, which was the "blink".
-    const change = () => setLoc({ section, tab });
-    const vt = (document as unknown as { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
-    if (vt && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) vt.call(document, () => flushSync(change));
-    else change();
+    // The page changes at once, with no browser view transition: that one laid a picture of the window over the sidebar, and the sidebar
+    // could not be clicked until the new page had finished loading. The page's own fade-in is plain CSS (motion.css, mo-page-soft).
+    setLoc({ section, tab });
   };
   useEffect(() => {
     const onBack = () => (fixOldAddress(), setLoc(readRoute()));
@@ -152,7 +154,7 @@ export default function App() {
         total('/v1/admin/appeals?state=open&page=1&limit=1'),
         // the people waiting for a decision on the Verification page's Waiting tab
         total('/v1/admin/verifications?status=pending&page=1&pageSize=1'),
-        Promise.all([total('/v1/admin/no-shows?state=marked&page=1&limit=1'), total('/v1/admin/no-shows?state=disputed&page=1&limit=1'), api<{ items: unknown[] }>('GET', '/v1/admin/reports?status=waiting&category=host_no_show&limit=50').then((r) => r.items.length, () => 0)]).then(([a, b, c]) => a + b + c),
+        Promise.all([total('/v1/admin/no-shows?state=marked&page=1&limit=1'), total('/v1/admin/no-shows?state=disputed&page=1&limit=1'), total('/v1/admin/reports?status=waiting&category=host_no_show&page=1&limit=1')]).then(([a, b, c]) => a + b + c),
       ]).then(([reports, appeals, verification, attendance]) => live && setWaiting({ reports, appeals, attendance, verification }));
     load();
     const t = setInterval(() => !document.hidden && load(), 6000);
@@ -225,14 +227,12 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
       return !c;
     });
   }, []);
-  const [filter, setFilter] = useState('');
   const [back, setBack] = useState<string | null>(() => (loc.section === 'users' ? urlParam('back') : null));
   useEffect(() => {
     if (loc.section !== 'users') setBack(null); // left People some other way: the way back no longer applies
   }, [loc.section]);
   const [passwordChosen, setPasswordChosen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
 
   const sections = allowed(session.role, session.permissions ?? []);
   const section = sections.find((s) => s.id === loc.section) ?? sections[0];
@@ -254,12 +254,6 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
         e.preventDefault();
         toggleSide();
         return;
-      }
-      if ((e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
-        e.preventDefault();
-        setDrawer(true);
-        setCollapsed(false); // the search box lives in the open sidebar (this opening is not remembered)
-        setTimeout(() => searchRef.current?.focus(), 30);
       }
     };
     document.addEventListener('keydown', key);
@@ -335,7 +329,8 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
       // the report's page opens on the same list with the same report selected (Reports reads these from the address)
       setUrlParam('status', list && list !== 'waiting' ? list : null);
       setUrlParam('report', reportId || null);
-    } else go('reports', kind);
+    } else if (kind === 'noshows') go('attendance');
+    else go('reports', kind);
   };
   const backLabel = !back ? null : back.startsWith('report:') ? 'Back to the report' : back === 'appeals' ? 'Back to appeals' : back === 'noshows' ? 'Back to attendance' : null;
   const openReport = (id: string) => (go('reports', 'reports'), setReportId(id));
@@ -347,22 +342,32 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
     setUrlParam('who', 'against');
   };
   const nav = (id: SectionId) => (setReportId(null), setUserId(null), go(id));
-  const count = (id: SectionId) => (id === 'reports' ? badge.reports + badge.appeals + badge.attendance : id === 'verification' ? badge.verification : 0);
+  const count = (id: SectionId) => (id === 'reports' ? badge.reports + badge.appeals : id === 'attendance' ? badge.attendance : id === 'verification' ? badge.verification : 0);
+  // what each sidebar number includes, said in words (hover or screen reader), so it can be matched against the pages
+  const countNote = (id: SectionId) =>
+    id === 'reports'
+      ? `${count(id)} waiting: ${badge.reports} reports and ${badge.appeals} appeals. Deleted accounts are not counted.`
+      : id === 'attendance'
+        ? `${count(id)} attendance records waiting (pending and disputed, plus host reports). Deleted accounts are not counted.`
+        : id === 'verification'
+        ? `${count(id)} people waiting for a manual identity review (the Waiting tab). Deleted accounts are not counted.`
+        : '';
 
   let body: ReactNode = null;
   const key = `${section.id}/${tab}`;
   const fromDashboard = (p: string) => {
     setReportId(null); // "All reports" is the list, not the report opened last time
     setUserId(null);
-    if (p === 'verifications' || p === 'verification') return go('verification');
-    if (p === 'noshows' || p === 'appeals') return go('reports', p);
-    if (p === 'content') return go('content');
-    if (SECTIONS.some((s) => s.id === p)) return go(p as SectionId);
+    // a card of a part this account may not open does nothing when clicked
+    const target = p === 'verifications' ? 'verification' : p === 'noshows' ? 'attendance' : p === 'appeals' ? 'reports' : p;
+    if (!sections.some((s) => s.id === target)) return;
+    if (p === 'appeals') return go('reports', 'appeals');
+    if (SECTIONS.some((s) => s.id === target)) return go(target as SectionId);
   };
-  if (key === 'dashboard/') body = <OverviewPage go={fromDashboard} openReport={openReport} />;
-  if (key === 'reports/reports') body = <ReportsPage me={session} openUser={openUser} focusId={reportId} onClearFocus={() => setReportId(null)} />;
-  if (key === 'reports/appeals') body = <AppealsPage me={session} openUser={openUser} />;
-  if (key === 'reports/noshows') body = <NoShowsPage me={session} openUser={openUser} />;
+  if (key === 'dashboard/') body = <OverviewPage go={fromDashboard} openReport={openReport} canReports={session.role === 'admin' || !!session.permissions?.includes('reports')} />;
+  // Reports and Appeals share one top (heading, search bar, filter row); only what is below it changes between the two tabs
+  if (key === 'reports/reports' || key === 'reports/appeals') body = <ReportsHub tab={tab === 'appeals' ? 'appeals' : 'reports'} me={session} openUser={openUser} focusId={reportId} onClearFocus={() => setReportId(null)} />;
+  if (key === 'attendance/') body = <NoShowsPage me={session} openUser={openUser} />;
   if (key === 'verification/') body = <VerificationsPage me={session} />;
   if (key === 'users/') body = <UsersPage me={session} focusId={userId} onClearFocus={() => (setUserId(null), setBack(null), setUrlParam('back', null))} openReport={openReport} onShowReports={showReportsAbout} backLabel={backLabel} onBack={goBack} />;
   if (key === 'content/') body = <ContentPage me={session} />;
@@ -419,7 +424,7 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
       <Tabs label={section.label} value={tab} onChange={(t) => (setReportId(null), setUserId(null), go(section.id, t))} options={section.tabs.map((t) => ({ id: t.id, label: t.label, count: t.id === 'reports' ? badge.reports : t.id === 'appeals' ? badge.appeals : t.id === 'noshows' ? badge.attendance : undefined }))} />
     ) : null;
 
-  const shown = sections.filter((s) => s.label.toLowerCase().includes(filter.trim().toLowerCase()));
+  const shown = sections;
   const groups = [...new Set(shown.map((s) => s.group))];
   return (
     <div className={collapsed ? 'shell collapsed' : 'shell'}>
@@ -437,17 +442,6 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
             <Icon name="panelLeft" />
           </button>
         </div>
-        <label className="side-search">
-          <span className="sr">Search or jump to a page (Ctrl K)</span>
-          <Icon name="search" />
-          <input ref={searchRef} type="search" placeholder="Search pages" value={filter} onChange={(e) => setFilter(e.target.value)} />
-          {filter && (
-            <button type="button" className="search-clear" aria-label="Clear the search" onClick={() => setFilter('')}>
-              <Icon name="x" />
-            </button>
-          )}
-          {!filter && <kbd aria-hidden="true">Ctrl K</kbd>}
-        </label>
         <nav aria-label="Main">
           {groups.map((g) => (
             <div key={g} style={{ display: 'contents' }}>
@@ -459,7 +453,7 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
                     <Icon name={s.icon} />
                     <span className="nav-label">{s.label}</span>
                     {!!count(s.id) && (
-                      <span className={s.id === 'reports' || s.id === 'verification' ? 'badge hot' : 'badge'} aria-label={`${count(s.id)} waiting`}>
+                      <span className={s.id === 'reports' || s.id === 'verification' ? 'badge hot' : 'badge'} aria-label={countNote(s.id) || `${count(s.id)} waiting`} title={countNote(s.id) || undefined}>
                         {count(s.id)}
                       </span>
                     )}
@@ -467,7 +461,6 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
                 ))}
             </div>
           ))}
-          {shown.length === 0 && <p className="nav-empty">No page matches “{filter}”.</p>}
         </nav>
         <div className="side-foot">
           <div className="side-account">

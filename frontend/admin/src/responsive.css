@@ -457,8 +457,69 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* Attendance (two cards side by side): the search bar is exactly as wide as the "People who did not come" card, and the Pending / Disputed /
    Confirmed / Removed tabs start where the "Host did not come" card starts, the same way the Reports page lines up. */
-@media (min-width: 1101px) {
+/* The two filter groups (All / Activities / Trips, and Pending / Disputed / Confirmed / Removed) need about 620px side by side, which is only half of the
+   row on a very wide window. Narrower than that, the search bar takes the whole first row and the filters sit under it, from the left edge,
+   so nothing is cut off. */
+@media (min-width: 1600px) {
   .page-body:has(> .ns-cols) > .toolbar.filterbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: center; }
   .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-search { flex: none; min-width: 0; }
   .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-start; min-width: 0; }
+}
+@media (max-width: 1599px) {
+  .page-body:has(> .ns-cols) > .toolbar.filterbar { display: flex; flex-wrap: wrap; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-search { flex: 1 1 100%; min-width: 0; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-start; max-width: 100%; flex-wrap: wrap; }
+}
+
+/* Narrow desktop and tablet (701 to 1100px): two fixes found in the admin test.
+   Reports: the detail card is only about 330px wide here, so its one-line footer (reason, No action needed, Take action) ran past the edge and cut the
+   button off. The footer now wraps: the reason has its own row and the two buttons share the row under it. Long titles wrap instead of being cut.
+   Audit log: the table kept a 720px minimum width, so at 768px it scrolled sideways and the open arrow at the right end was out of view. It now fits
+   the card, and the text column wraps. */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .detail-foot.detail-decide, .detail-decide { height: auto !important; min-height: 64px !important; flex-wrap: wrap; row-gap: 8px; padding-top: 10px !important; padding-bottom: 10px !important; }
+  .detail-decide > label { flex: 1 1 100%; min-width: 0; }
+  .detail-decide > .btn { flex: 1 1 auto; min-width: 0; }
+  .detail-decide > .btn:first-of-type { margin-left: auto; }
+  .detail-head { flex-wrap: wrap; }
+  .detail-head h2, .detail-scroll h3 { min-width: 0; overflow-wrap: anywhere; }
+  .audit-table .table-scroll table.audit-t { min-width: 0; width: 100%; }
+  .audit-t th, .audit-t td { padding-left: 10px; padding-right: 10px; }
+  /* the widths are set on the header cells in Audit.tsx (170, 220, 130, 52px): narrower here, so the text column has room */
+  .audit-t thead th:nth-child(1) { width: 96px !important; }
+  .audit-t thead th:nth-child(2) { width: 130px !important; }
+  .audit-t thead th:nth-child(4) { width: 124px !important; }
+  .audit-t thead th:nth-child(5) { width: 56px !important; }
+  .audit-t td:nth-child(5) { padding-left: 4px; padding-right: 12px; text-align: right; }
+}
+
+/* Attendance, stacked filters (between a phone and a very wide window): the two groups share the whole row, so its right edge lines up with the
+   search bar above and the People / Hosts switch below, with no empty space on the right. If both do not fit in one line, the second group takes
+   the next line, full width. */
+@media (min-width: 721px) and (max-width: 1599px) {
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-filters { width: 100%; flex-wrap: wrap; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-filters > .segmented { flex: 1 1 auto; }
+}
+
+/* Attendance on a desktop (1200px and wider): the search bar has the whole first row, and under it each filter group sits above its own card. All /
+   Activities / Trips is as wide as "People who did not come", and Pending / Disputed / Confirmed / Removed starts exactly where "Host did not
+   come" starts and is as wide as it (the same two columns and the same 16px gap as the cards). Narrower than this, the groups share the row (above). */
+@media (min-width: 1200px) {
+  .page-body:has(> .ns-cols) > .toolbar.filterbar { display: flex; flex-wrap: wrap; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-search { flex: 1 1 100%; min-width: 0; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; margin-left: 0; max-width: 100%; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-filters > .segmented { width: 100%; min-width: 0; box-sizing: border-box; }
+}
+
+/* Attendance on a phone (700px and narrower): the whole page scrolls as one, and only the search bar stays at the top. The filters, the People / Hosts
+   switch and the list card move up together, and the card is as tall as its records, so its footer (the count, Previous, Next) is at the end of the
+   page instead of being cut off below the window. (The card used to have a fixed height and scroll by itself inside a page that could not scroll.) */
+@media (max-width: 700px) {
+  .page-body.fill:has(> .ns-cols) { overflow-y: auto; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar { display: contents; }
+  .page-body:has(> .ns-cols) > .toolbar.filterbar > .fb-search { position: sticky; top: -2px; z-index: 4; background: var(--bg); padding: 2px 0 6px; box-shadow: 0 8px 0 var(--bg); }
+  .page-body.fill > .ns-cols { flex: none; display: flex; flex-direction: column; }
+  .page-body.fill > .ns-cols > .ns-grid, .page-body.fill > .ns-cols > .ns-hosts-box { flex: none; height: auto; min-height: 0; max-height: none; }
+  .page-body.fill > .ns-cols > .ns-grid > .ns-scroll.ns-box { height: auto; min-height: 0; max-height: none; }
+  .page-body.fill > .ns-cols .ns-box > .ns-list { flex: none; max-height: none; overflow: visible; }
 }

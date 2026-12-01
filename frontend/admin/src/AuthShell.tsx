@@ -23,7 +23,7 @@ export function AuthShell({ headline, sub, children }: { headline: ReactNode; su
           <h2 className="lg-headline">{headline}</h2>
           <p className="lg-lede">{sub}</p>
           <ul className="lg-points">
-            {['Every action is recorded in the audit log', 'Two-step sign-in protects every account', 'You see only what your role covers'].map((t) => (
+            {['Every action is recorded in the audit log', 'Two-step sign-in is available for every account', 'You see only what your role covers'].map((t) => (
               <li key={t}>
                 <span className="lg-tick" aria-hidden="true">
                   <Icon name="check" />

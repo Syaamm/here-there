@@ -200,6 +200,7 @@ export class AppealsService {
     // one report's appeal (the report page shows it under the decision): whatever state it is in
     const where: Prisma.AppealWhereInput = {
       ...(reportId ? { kind: 'report', targetId: reportId } : { state }),
+      user: { state: { not: 'deleted' } }, // a deleted account's appeal is not shown (nor counted) any more
       ...(needle && { AND: [{ OR: [{ user: { OR: [{ email: { contains: needle, mode: 'insensitive' } }, { profile: { displayName: { contains: needle, mode: 'insensitive' } } }, { id: needle }] } }, { message: { contains: needle, mode: 'insensitive' } }] }] }),
     };
     // numbered pages ("Page 1 / 10"): newest first
@@ -268,6 +269,9 @@ export class AppealsService {
     if (!a) throw E.notFound('Appeal');
     if (a.state !== 'open') throw E.conflict('APPEAL_DECIDED', 'This appeal was already decided');
     if (a.userId === actor.id) throw E.forbidden('OWN_APPEAL', 'You cannot decide your own appeal');
+    // the person deleted their account: there is nobody left to accept or reject
+    const appellant = await this.prisma.user.findUnique({ where: { id: a.userId }, select: { state: true } });
+    if (!appellant || appellant.state === 'deleted') throw E.conflict('ACCOUNT_DELETED', 'This account was deleted, so there is nothing to decide');
     if (a.kind === 'verification' && actor.role !== 'admin') throw E.forbidden('FORBIDDEN', 'Identity appeals are decided by an admin');
     // a second pair of eyes: the person who made the decision does not review the appeal of it (an administrator may)
     const earlier =

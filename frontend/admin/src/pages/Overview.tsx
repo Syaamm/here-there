@@ -82,7 +82,7 @@ function leftOf(r: Report, now: number) {
   return { ms, late: ms < 0, text: ms < 0 ? `Overdue ${hrs(-ms / 3_600_000)}` : `${hrs(ms / 3_600_000)} left` };
 }
 
-export function OverviewPage({ go, openReport }: { go: (p: string) => void; openReport?: (id: string) => void }) {
+export function OverviewPage({ go, openReport, canReports = true }: { go: (p: string) => void; openReport?: (id: string) => void; /** this account may open the report queue (staff without the Reports permission cannot, so it is not asked for) */ canReports?: boolean }) {
   const [range, setRange] = useState<RangeId>('month');
   const segRef = useRef<HTMLSpanElement>(null);
   const [picking, setPicking] = useState(false);
@@ -90,8 +90,8 @@ export function OverviewPage({ go, openReport }: { go: (p: string) => void; open
   const span = rangeDays(range, custom);
   const { data, error, loading, reload } = useLoad(() => get<Overview>(`/v1/admin/overview?from=${span.from}&to=${span.to}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')}`), [span.from, span.to], 8000);
   // the five at the front of the queue (urgent first), and a small summary: not the whole list of reports
-  const reports = useLoad(() => get<{ items: Report[] }>('/v1/admin/reports?status=waiting&limit=5&page=1'), [], 8000);
-  const waitingSummary = useLoad(() => get<{ total: number; overdue: number }>('/v1/admin/reports/waiting'), [], 8000);
+  const reports = useLoad(() => (canReports ? get<{ items: Report[] }>('/v1/admin/reports?status=waiting&limit=5&page=1') : Promise.resolve({ items: [] as Report[] })), [], 8000);
+  const waitingSummary = useLoad(() => (canReports ? get<{ total: number; overdue: number }>('/v1/admin/reports/waiting') : Promise.resolve({ total: 0, overdue: 0 })), [], 8000);
   // the days were just changed and their numbers are still on the way (the background refresh every few seconds never dims)
   const spanKey = span.from + '|' + span.to;
   const loadedFor = useRef(spanKey);
@@ -172,7 +172,7 @@ export function OverviewPage({ go, openReport }: { go: (p: string) => void; open
         <div className={refresh.busy || changingDays ? 'stack ov refreshable refreshing' : 'stack ov refreshable'} aria-busy={refresh.busy || changingDays}>
           <div className="ov-top">
             <div className="ov-tiles">
-              <button className="ov-rep" onClick={() => go('reports')}>
+              <button className="ov-rep" onClick={() => go('reports')} title="Open and in-review reports. Appeals and attendance records are counted separately, in the sidebar badge and on their own pages.">
                 <span className="ov-rep-top">
                   <span className="ov-k">Reports</span>
                 </span>
@@ -188,7 +188,7 @@ export function OverviewPage({ go, openReport }: { go: (p: string) => void; open
                   )}
                 </span>
               </button>
-              <button className="ov-ver" onClick={() => go('verifications')}>
+              <button className="ov-ver" onClick={() => go('verifications')} title="People who signed up in the app (no staff, demo guests or deleted accounts), grouped by where their identity check stands. Not verified includes people waiting for a review; the Waiting tab and the sidebar badge count only those.">
                 <span className="ov-ver-top">
                   <span className="ov-k">Verification</span>
                   <span className="ov-total">{vTotal} total</span>
@@ -228,6 +228,7 @@ export function OverviewPage({ go, openReport }: { go: (p: string) => void; open
           </div>
 
           <div className="ov-bottom">
+            {canReports && (
             <section className="card flat" aria-labelledby="ov-next">
               <div className="card-head">
                 <h2 id="ov-next">Waiting reports</h2>
@@ -258,6 +259,7 @@ export function OverviewPage({ go, openReport }: { go: (p: string) => void; open
                 </ul>
               )}
             </section>
+            )}
 
             <section className="card" aria-labelledby="ov-cats">
               <CardHead id="ov-cats" title="Reports by category" right={<span className="ov-dates">{`${sum(all.map((c) => c.count))} ${sum(all.map((c) => c.count)) === 1 ? 'report' : 'reports'} · ${rangeWords(range, span)}`}</span>} />

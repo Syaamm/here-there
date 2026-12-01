@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { HubContext } from './reportsHubContext';
 import { ApiError, can, get, post, type Session } from '../api';
 import { Select } from '../controls';
-import { askChecksText, askChoiceText, askText, cap, Avatar, Chip, Empty, ErrorBanner, FilterBar, fmt, urlParam, setUrlParam, Icon, Loading, Page, PageBar, Search, Segmented, useAction, usePaneHistory, useUrlParam, useLoad } from '../ui';
+import { askChecksText, askChoiceText, askText, cap, Avatar, Chip, Empty, ErrorBanner, fmt, urlParam, setUrlParam, Icon, Loading, PageBar, Segmented, useAction, usePaneHistory, useUrlParam, useLoad } from '../ui';
 
 type R = {
   id: string;
@@ -134,17 +136,12 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
   const [category, setCategory] = useState('');
   // find reports by a person: reports about them, or reports they filed
   // opened from a person's profile ("Reports against"): searched for them, on Against, across every state
-  const [q, setQ] = useState(() => urlParam('q') ?? '');
+  // the search words and the filter row's place come from ReportsHub (the search bar is shared with the Appeals tab)
+  const { term, slot } = useContext(HubContext);
   const [who, setWho] = useState<'both' | 'against' | 'by'>(() => (urlParam('who') === 'against' ? 'against' : 'both'));
-  const [term, setTerm] = useState(() => (urlParam('q') ?? '').trim());
   useEffect(() => {
-    setUrlParam('q', null);
     setUrlParam('who', null);
   }, []);
-  useEffect(() => {
-    const t = setTimeout(() => setTerm(q.trim()), 350);
-    return () => clearTimeout(t);
-  }, [q]);
   // A search stays inside the tab and the type that are chosen (Waiting, Action taken, No action needed). The one exception is a
   // search opened from a person's profile ("Reports against"): that looks across every state until a tab is picked.
   const [allStates, setAllStates] = useState(() => !!urlParam('q'));
@@ -196,7 +193,7 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
   }, [pane, ready, sel, items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Page fill title="Reports">
+    <>
       {focusId ? (
         <p className="banner">
           One report from the audit log.
@@ -205,7 +202,9 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
           </button>
         </p>
       ) : (
-        <FilterBar search={<Search label="Search reports by person" placeholder="Search by name or email" value={q} onChange={setQ} />}>
+        slot &&
+        createPortal(
+          <>
           <Segmented
             label="Status"
             value={status}
@@ -230,7 +229,9 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
               </option>
             ))}
           </Select>
-        </FilterBar>
+          </>,
+          slot,
+        )
       )}
       <ErrorBanner message={failed ?? act.error} onRetry={() => (reload(), summary.reload())} />
       {loading && !data && <Loading rows={6} />}
@@ -279,7 +280,7 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
           </section>
         </div>
       )}
-    </Page>
+    </>
   );
 }
 

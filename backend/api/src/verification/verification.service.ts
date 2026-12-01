@@ -201,6 +201,7 @@ export class VerificationService implements OnModuleInit, OnModuleDestroy {
   async resetVerification(actorId: string, userId: string, note: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw E.notFound('User');
+    if (user.state === 'deleted') throw E.conflict('ACCOUNT_DELETED', 'This account was deleted, so there is nothing to change');
     if (user.eligibility === 'verified') throw E.conflict('ALREADY_VERIFIED', 'This person is verified. Use "require re-verification" instead.');
     await this.prisma.$transaction([
       this.prisma.verificationCheck.updateMany({ where: { userId, eligibility: 'pending' }, data: { eligibility: 'rejected', rejectionReason: 'superseded', decidedAt: new Date() } }),
@@ -218,6 +219,7 @@ export class VerificationService implements OnModuleInit, OnModuleDestroy {
   async overturnRejection(actor: { id: string; role: string }, userId: string, note: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw E.notFound('User');
+    if (user.state === 'deleted') throw E.conflict('ACCOUNT_DELETED', 'This account was deleted, so there is nothing to change');
     if (user.eligibility !== 'rejected') throw E.conflict('NOT_REJECTED', 'Only a rejected verification can be overturned');
     const check = await this.prisma.verificationCheck.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' } });
     if (!check || check.eligibility !== 'rejected' || ['superseded', 'cancelled'].includes(check.rejectionReason ?? ''))
@@ -241,6 +243,9 @@ export class VerificationService implements OnModuleInit, OnModuleDestroy {
     const check = await this.prisma.verificationCheck.findUnique({ where: { id: checkId } });
     if (!check) throw E.notFound('Verification check');
     if (check.eligibility !== 'pending') throw E.conflict('ALREADY_DECIDED', 'This check was already decided');
+    // a person who deleted their account can no longer be approved or rejected (their check is removed with the account)
+    const owner = await this.prisma.user.findUnique({ where: { id: check.userId }, select: { state: true } });
+    if (!owner || owner.state === 'deleted') throw E.conflict('ACCOUNT_DELETED', 'This account was deleted, so there is nothing to decide');
 
     // A "verified" outcome only counts if the provider (or staff) also confirmed the person is an adult.
     let result = decision;

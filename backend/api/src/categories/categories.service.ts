@@ -241,38 +241,38 @@ export class CategoriesPublicController {
 export class CategoriesAdminController {
   constructor(private readonly categories: CategoriesService) {}
 
-  @Staff('admin')
+  @Staff('staff', 'admin')
   @Get()
   list(@Query() query: unknown) {
     return this.categories.list(parse(listQuery, query).kind);
   }
 
-  @Staff('admin')
+  @Staff('staff', 'admin')
   @Post()
   create(@CurrentUser() me: User, @Body() body: unknown) {
     return this.categories.create(me, body);
   }
 
-  @Staff('admin')
+  @Staff('staff', 'admin')
   @Patch(':id')
   update(@CurrentUser() me: User, @Param('id') id: string, @Body() body: unknown) {
     return this.categories.update(me, id, body);
   }
 
   /** Body is the raw image bytes (Content-Type image/*). */
-  @Staff('admin')
+  @Staff('staff', 'admin')
   @Put(':id/image')
   setImage(@CurrentUser() me: User, @Param('id') id: string, @Req() req: Request) {
     return this.categories.setImage(me, id, req.body);
   }
 
-  @Staff('admin')
+  @Staff('staff', 'admin')
   @Delete(':id/image')
   clearImage(@CurrentUser() me: User, @Param('id') id: string) {
     return this.categories.clearImage(me, id);
   }
 
-  @Staff('admin')
+  @Staff('staff', 'admin')
   @Delete(':id')
   remove(@CurrentUser() me: User, @Param('id') id: string) {
     return this.categories.remove(me, id);

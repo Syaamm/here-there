@@ -112,6 +112,7 @@ Every failed request returns the same body:
 
 | Code | Status | What it means | What the app should do |
 | --- | --- | --- | --- |
+| `ACCOUNT_DELETED` | 409 | The person deleted their account, so their identity check or appeal can no longer be decided (it has been taken off the lists). | Refresh the list. |
 | `ACCOUNT_EXISTS` | 409 | An account with this email exists but its email was never confirmed, so it is not linked automatically. | Ask the person to sign in with the password. |
 | `ACTIVITY_CANCELLED` | 409 | The activity was cancelled. | Refresh the activity and show it as cancelled. |
 | `ACTIVITY_CLOSED` | 409 | The activity can no longer be edited, joined or saved (it was cancelled, started or finished). | Hide the edit, join, favourite and share actions. |

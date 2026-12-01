@@ -1,8 +1,8 @@
 /* Day log (Audit log, Content): one scrolling card; each day keeps its date pinned on the left while its rows scroll past.
    A day shows its first few rows; "Show all" opens the rest smoothly. Greens and greys only. */
-.au-scroll { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow-y: auto; min-height: 0; scroll-behavior: smooth; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.au-scroll { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow-y: auto; min-height: 0; scroll-behavior: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .page-body.fill > .au-scroll { flex: 1 1 0; min-height: 0; }
-.au-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #ece8df; position: sticky; top: 0; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(6px); z-index: 3; min-height: 62px; }
+.au-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #ece8df; position: sticky; top: 0; background: rgba(255, 255, 255, 0.96); z-index: 3; min-height: 62px; }
 .au-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.01em; }
 .au-head-right { display: flex; align-items: center; gap: 12px; }
 .au-total { font-size: var(--fs-sm); font-weight: 700; color: var(--text-2); background: #ece7dc; padding: 4px 12px; border-radius: 999px; }

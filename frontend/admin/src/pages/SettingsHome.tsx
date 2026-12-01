@@ -8,7 +8,8 @@ import { LimitCard } from './Limit';
  * for Here (activities) on the left and one for There (trips) on the right, each holding that side's planning window and its categories.
  */
 export function SettingsHome({ me, security, integrations, mfaOn, go }: { me: Session; security: boolean; integrations?: boolean; mfaOn: boolean | null; go: (tab: string, focus?: string) => void }) {
-  const planning = can.admin(me.role);
+  const planning = can.admin(me.role); // the planning window (how far ahead plans can be made): admins only
+  const categories = can.moderate(me.role); // the categories: staff too (Integrations stay with admins)
   return (
     <Page fill title="Settings">
       {integrations && (
@@ -46,11 +47,11 @@ export function SettingsHome({ me, security, integrations, mfaOn, go }: { me: Se
           </div>
         </section>
       )}
-      {planning && (
-        <section className="set-planning" aria-label="Planning">
+      {categories && (
+        <section className="set-planning" aria-label="Categories">
           <div className="set-grid">
-            <CategoriesPanel kind="here" limit={<LimitCard me={me} side="here" />} />
-            <CategoriesPanel kind="there" limit={<LimitCard me={me} side="there" />} />
+            <CategoriesPanel kind="here" limit={planning ? <LimitCard me={me} side="here" /> : undefined} />
+            <CategoriesPanel kind="there" limit={planning ? <LimitCard me={me} side="there" /> : undefined} />
           </div>
         </section>
       )}

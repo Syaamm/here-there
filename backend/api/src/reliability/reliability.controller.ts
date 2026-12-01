@@ -570,7 +570,8 @@ export class ReliabilityController {
   }
 
   // ---- moderators
-  @Staff('admin')
+  @Staff(...ALL)
+  @Perm('content')
   @Get('admin/no-shows')
   adminList(@Query('state') state?: string, @Query('limit') limit?: string, @Query('cursor') cursor?: string, @Query('page') page?: string, @Query('q') q?: string, @Query('kind') kind?: string) {
     return this.reliability.adminList(state, limit, cursor, page, q, kind);
@@ -583,7 +584,8 @@ export class ReliabilityController {
     return this.reliability.adminHosts(all === 'true');
   }
 
-  @Staff('admin')
+  @Staff(...MOD)
+  @Perm('content')
   @Post('admin/no-shows/:markId/decision')
   decide(@CurrentUser() actor: User, @Param('markId') markId: string, @Body() body: unknown) {
     return this.reliability.decide(actor, markId, body);

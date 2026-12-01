@@ -1067,11 +1067,11 @@ Responses
 
 ### `GET /v1/admin/categories`
 
-**Every category, turned off ones too, with how many activities or trips use it (administrators)**
+**Every category, turned off ones too, with how many activities or trips use it (staff and administrators)**
 
 Access: signed in (`Authorization: Bearer <token>`).
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Parameters
 
@@ -1088,11 +1088,11 @@ Responses
 
 ### `POST /v1/admin/categories`
 
-**Add an activity (here) or travel (there) category (administrators)**
+**Add an activity (here) or travel (there) category (staff and administrators)**
 
 Access: signed in (`Authorization: Bearer <token>`).
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Request body (JSON)
 
@@ -1113,11 +1113,11 @@ Responses
 
 ### `DELETE /v1/admin/categories/{id}`
 
-**Remove a category nothing uses; a used one is turned off instead (administrators)**
+**Remove a category nothing uses; a used one is turned off instead (staff and administrators)**
 
 Access: signed in (`Authorization: Bearer <token>`).
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Parameters
 
@@ -1135,11 +1135,11 @@ Responses
 
 ### `PATCH /v1/admin/categories/{id}`
 
-**Rename a category, change its emoji or colour, move it (position) or turn it on or off (administrators)**
+**Rename a category, change its emoji or colour, move it (position) or turn it on or off (staff and administrators)**
 
 Access: signed in (`Authorization: Bearer <token>`).
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Parameters
 
@@ -1168,11 +1168,11 @@ Responses
 
 ### `DELETE /v1/admin/categories/{id}/image`
 
-**Remove the picture of a category; the app then shows its emoji on its colour (administrators)**
+**Remove the picture of a category; the app then shows its emoji on its colour (staff and administrators)**
 
 Access: signed in (`Authorization: Bearer <token>`).
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Parameters
 
@@ -1189,13 +1189,13 @@ Responses
 
 ### `PUT /v1/admin/categories/{id}/image`
 
-**Upload the picture of a category (administrators)**
+**Upload the picture of a category (staff and administrators)**
 
 Access: signed in (`Authorization: Bearer <token>`).
 
 The request body is the raw image (Content-Type image/jpeg, image/png or image/webp, 6 MB at most), not JSON. It is cropped square and kept as a small webp.
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Parameters
 
@@ -1401,7 +1401,7 @@ Responses
 
 Access: signed in (`Authorization: Bearer <token>`).
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Parameters
 
@@ -1425,7 +1425,7 @@ Responses
 
 Access: signed in (`Authorization: Bearer <token>`).
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Parameters
 
@@ -1475,7 +1475,7 @@ Responses
 
 Access: signed in (`Authorization: Bearer <token>`).
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Parameters
 
@@ -4886,6 +4886,7 @@ Every failure answers `{ statusCode, code, message, details? }`. Branch on `code
 | `NOT_FOUND` | 404 | The item does not exist, or the person may not know it exists (blocked, invite-only, someone else's). | Show a "not found" state. |
 | `ROUTE_NOT_FOUND` | 404 | The URL is not an API route. | Fix the client. |
 | `METHOD_NOT_ALLOWED` | 405 | That URL does not accept this HTTP method. | Fix the client. |
+| `ACCOUNT_DELETED` | 409 | The person deleted their account, so their identity check or appeal can no longer be decided (it has been taken off the lists). | Refresh the list. |
 | `ACCOUNT_EXISTS` | 409 | An account with this email exists but its email was never confirmed, so it is not linked automatically. | Ask the person to sign in with the password. |
 | `ACTIVITY_CANCELLED` | 409 | The activity was cancelled. | Refresh the activity and show it as cancelled. |
 | `ACTIVITY_CLOSED` | 409 | The activity can no longer be edited, joined or saved (it was cancelled, started or finished). | Hide the edit, join, favourite and share actions. |
