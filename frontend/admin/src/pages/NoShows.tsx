@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { can, get, post, type Session } from '../api';
+import { can, get, mayDo, post, type Session } from '../api';
 import { askText, cap, Chip, Empty, ErrorBanner, FilterBar, fmt, Loading, Page, PageBar, ProofImages, Search, Segmented, useAction, useLoad, type Tone } from '../ui';
 import './NoShows.css';
 
@@ -55,7 +55,7 @@ export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: str
   // older records come a page at a time ("Load more"), not only the first 50
   const act = useAction(() => reload());
   // staff with the Content permission see this page and may confirm or remove a record, like an admin; the host reports (and deciding them) need Reports.
-  const mod = can.moderate(me.role);
+  const mod = can.moderate(me.role) && mayDo(me, 'decide_attendance');
   const canHosts = me.role === 'admin' || !!me.permissions?.includes('reports');
   const modHosts = can.moderate(me.role) && canHosts;
   const items = data?.items ?? [];

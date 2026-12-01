@@ -229,23 +229,20 @@ describe('your data: export, a new email address, and deleting the account', () 
     assert.equal((await get('/v1/me', host.token)).status, 401);
     assert.equal((await post('/v1/auth/login', undefined, { email: host.email, password: 'a-long-password-1' })).status, 401);
     assert.ok(mailTo(host.email, /account was deleted/));
-    // the plan they hosted is cancelled and the member told; they are out of the other plan, which is open again
-    assert.equal((await get(`/v1/activities/${hostPlan.id}`, member.token)).body.status, 'cancelled');
+    // the plan they hosted: the member was told it was cancelled, then it is erased with the account; they are out of the other plan, which is open again
+    assert.equal((await get(`/v1/activities/${hostPlan.id}`, member.token)).status, 404);
     assert.ok((await get('/v1/notifications', member.token)).body.items.some((n: { type: string }) => n.type === 'activity_cancelled'));
     const after = (await get(`/v1/activities/${otherPlan.id}`, other.token)).body;
     assert.equal(after.going, 1);
     assert.ok(!after.participants.some((p: { id: string }) => p.id === host.id));
-    // what was personal is gone; the bare row stays so other people's history still hangs together
-    const row = await prisma.user.findUnique({ where: { id: host.id }, include: { profile: true } });
-    assert.equal(row.state, 'deleted');
-    assert.match(row.email, /^deleted-.*@deleted\.invalid$/);
-    assert.equal(row.profile.displayName, 'Deleted user');
-    assert.equal(row.phoneNumber, null);
+    // everything is gone, the account row too
+    assert.equal(await prisma.user.count({ where: { id: host.id } }), 0);
+    assert.equal(await prisma.profile.count({ where: { userId: host.id } }), 0);
     assert.equal(await prisma.follow.count({ where: { OR: [{ followerId: host.id }, { followingId: host.id }] } }), 0);
     assert.equal(await prisma.favorite.count({ where: { userId: host.id } }), 0);
     assert.equal(await prisma.notification.count({ where: { userId: host.id } }), 0);
     assert.equal(await prisma.message.count({ where: { senderId: host.id, body: 'a private thought' } }), 0, 'their messages are erased');
-    assert.equal(await prisma.message.count({ where: { id: kept.id } }), 1, 'a reported message stays for the moderators');
+    assert.equal(await prisma.message.count({ where: { id: kept.id } }), 0, 'a reported message goes too');
     assert.ok(await prisma.auditEvent.findFirst({ where: { actorId: host.id, action: 'account.deleted' } }));
     // the address can be used for a new account
     const again = await post('/v1/auth/register', undefined, { email: host.email, password: 'a-long-password-1', displayName: 'Back Again', adultConfirmed: true });

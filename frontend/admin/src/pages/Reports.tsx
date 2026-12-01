@@ -1,7 +1,7 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { HubContext } from './reportsHubContext';
-import { ApiError, can, get, post, type Session } from '../api';
+import { ApiError, can, get, mayDo, post, type Session } from '../api';
 import { Select } from '../controls';
 import { askChecksText, askChoiceText, askText, cap, Avatar, Chip, Empty, ErrorBanner, fmt, urlParam, setUrlParam, Icon, Loading, PageBar, Segmented, useAction, usePaneHistory, useUrlParam, useLoad } from '../ui';
 
@@ -19,6 +19,8 @@ type R = {
   /** when it passed to a senior member, and when it was decided (set by the server) */
   escalatedAt?: string | null;
   resolvedAt?: string | null;
+  /** set when an accepted review voided the action: it stays under Action taken, marked Completed, and counts for nothing */
+  voidedAt?: string | null;
   priority: 'urgent' | 'normal';
   ageHours: number;
   overdue: boolean;
@@ -159,7 +161,7 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
   const summary = useLoad(() => get<{ total: number }>('/v1/admin/reports/waiting'), [], 10000);
   const refreshAll = () => (reload(), summary.reload());
   const act = useAction(refreshAll);
-  const mod = can.moderate(me.role);
+  const mod = can.moderate(me.role) && mayDo(me, 'resolve_reports');
 
   // no assigning: any staff member who sees a report can decide it (the server makes sure only one decision counts)
   const groups: { title: string; items: R[] }[] = [{ title: '', items: focusId ? (data?.items ?? []).filter((r) => r.id === focusId) : (data?.items ?? []) }];
@@ -274,7 +276,7 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
                                   {label(r.category)} · {nameOf(r)}
                                 </span>
                               </span>
-                              <span className="aside">{d ? <Chip tone={hot ? 'dark' : 'plain'} value={d.text} /> : <Chip value={statusWord(r.status)} />}</span>
+                              <span className="aside">{d ? <Chip tone={hot ? 'dark' : 'plain'} value={d.text} /> : <Chip value={r.voidedAt ? '✓ Completed' : statusWord(r.status)} tone={r.voidedAt ? 'line' : undefined} />}</span>
                             </button>
                           </li>
                         );
@@ -306,8 +308,12 @@ function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: 
   // "Take action": tick what to do (at least one); "No action needed" is the button beside it, so closing with nothing done is not offered here
   const takeAction = async () => {
     const choices: [string, string][] = [];
-    if (r.message && r.message.moderationState !== 'removed') choices.push(['hide', 'Hide the message']);
-    if (r.subject) choices.push(['warn', 'Send a warning'], ['verify', 'Ask them to verify their identity again'], ['suspend', 'Suspend them']);
+    if (r.message && r.message.moderationState !== 'removed' && mayDo(p.me, 'hide_messages')) choices.push(['hide', 'Hide the message']);
+    if (r.subject) {
+      if (mayDo(p.me, 'warn_users')) choices.push(['warn', 'Send a warning']);
+      if (mayDo(p.me, 'require_reverification')) choices.push(['verify', 'Ask them to verify their identity again']);
+      if (mayDo(p.me, 'suspend_users')) choices.push(['suspend', 'Suspend them']);
+    }
     if (choices.length === 0) {
       const t = await askText('Close the report', { label: 'Note (kept with the report)', confirm: 'Close report' });
       if (t) p.onResolve(r, 'resolved', note.trim() || t, {});
@@ -342,6 +348,7 @@ function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: 
         <div className="row wrap">
           <Chip tone="plain" value={label(r.category)} />
           <Chip value={statusWord(r.status)} />
+          {r.voidedAt && <Chip tone="line" value="✓ Completed" />}
           {r.priority === 'urgent' && active && <Chip tone="dark" value="Needs quick action" />}
           {escalated && active && <Chip tone="dark" value={r.escalationLevel === 2 ? 'Very serious' : 'Passed to a senior'} />}
         </div>
@@ -433,13 +440,18 @@ function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: 
         </div>
       )}
       {/* a decided report has no "Take action" again: the only thing left is the person's appeal of it, if there is one */}
-      {!active && <ReportAppeal reportId={r.id} me={p.me} />}
-      {mod && !active && r.message?.moderationState === 'removed' && (
-        <div className="actions-bar">
-          <button className="btn" onClick={() => p.onRestore(r)} disabled={busy}>
-            Restore message
-          </button>
-        </div>
+      {!active && (
+        <ReportAppeal
+          reportId={r.id}
+          me={p.me}
+          extra={
+            can.moderate(p.me.role) && mayDo(p.me, 'hide_messages') && r.message?.moderationState === 'removed' ? (
+              <button className="btn small" onClick={() => p.onRestore(r)} disabled={busy}>
+                Restore message
+              </button>
+            ) : null
+          }
+        />
       )}
     </div>
   );
@@ -448,17 +460,24 @@ function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: 
 type ReportAppealRow = { id: string; state: 'open' | 'upheld' | 'rejected'; message: string; decision: string | null; createdAt: string; decidedAt: string | null; proofs?: string[]; thread?: { id: string; fromStaff: boolean; body: string; createdAt: string }[]; user: { displayName: string | null; email: string } };
 
 /** The appeal of a decided report, when the person asked for one: View appeal only. It is answered under Appeals. */
-function ReportAppeal({ reportId }: { reportId: string; me?: Session }) {
+function ReportAppeal({ reportId, extra }: { reportId: string; me?: Session; extra?: ReactNode }) {
   const list = useLoad(() => get<{ items: ReportAppealRow[] }>(`/v1/admin/appeals?reportId=${encodeURIComponent(reportId)}&limit=1`), [reportId], 8000);
   const a = list.data?.items[0];
-  if (!a) return null;
+  if (!a && !extra) return null;
   return (
     <div className="detail-foot detail-decide" style={{ gap: 8 }}>
+      {a ? (
+        <>
         <h3 style={{ margin: 0, flex: 1 }}>Appeal</h3>
         <Chip value={a.state === 'open' ? 'Waiting' : a.state === 'upheld' ? 'Accepted' : 'Rejected'} tone={a.state === 'upheld' ? 'ok' : a.state === 'open' ? 'line' : 'plain'} />
         <button className="btn small" onClick={() => window.dispatchEvent(new CustomEvent('ht-open-appeal', { detail: { id: a.id, state: a.state } }))}>
           View appeal
         </button>
+        </>
+      ) : (
+        <span style={{ flex: 1 }} />
+      )}
+      {extra}
     </div>
   );
 }
@@ -497,7 +516,7 @@ function EvidenceBox({ e }: { e: Evidence }) {
   );
 }
 
-type Info = { reopened?: boolean; target: { type: string; title: string; lines: string[]; state?: string | null } | null; reporter: { filed: number; actionTaken: number; noAction: number }; closing: { status: string; note: string | null; at: string | null } | null; actions: { at: string; by: string; text: string }[]; events: { at: string; action: string; by: string }[] };
+type Info = { reopened?: boolean; target: { type: string; title: string; lines: string[]; state?: string | null } | null; reporter: { filed: number; actionTaken: number; noAction: number }; closing: { status: string; note: string | null; at: string | null; voidedAt?: string | null } | null; actions: { at: string; by: string; text: string }[]; events: { at: string; action: string; by: string }[] };
 /** Each step the system recorded, as a sentence. What was done (warning, hidden message, suspension) comes from `actions`, in the person's own words. */
 const STEP: Record<string, string> = {
   'report.resolved': 'Closed the report: action taken',
@@ -553,6 +572,7 @@ function WhatHappened({ id }: { id: string }) {
           <p>
             <strong>{d.closing.status === 'resolved' ? 'Action was taken' : 'No action was needed'}</strong>
           </p>
+          {d.closing.voidedAt ? <p className="small">✓ Completed: the person's review was accepted on {fmt(d.closing.voidedAt)}. The warning was withdrawn and a hidden message shown again. This report no longer counts against their reliability.</p> : null}
           {d.actions.length > 0 ? (
             <ul className="timeline">
               {d.actions.map((a, i) => (

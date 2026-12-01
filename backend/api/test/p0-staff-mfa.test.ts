@@ -162,7 +162,7 @@ describe('two-step sign-in for staff', () => {
   };
   const makeStaff = async (name: string) => {
     const s = await signup(name);
-    await prisma.user.update({ where: { id: s.id }, data: { role: 'staff', adminRegionKey: await milan(), staffPermissions: ['reports', 'verification', 'users', 'content'] } });
+    await prisma.user.update({ where: { id: s.id }, data: { role: 'staff', adminRegionKey: await milan(), staffPermissions: ['reports', 'verification', 'users', 'content', 'resolve_reports', 'decide_appeals', 'hide_messages', 'warn_users', 'suspend_users', 'decide_verification', 'decide_attendance', 'remove_content', 'require_reverification'] } });
     return s;
   };
   const login = (email: string) => post('/v1/auth/login', undefined, { email, password: 'a-long-password-1' });

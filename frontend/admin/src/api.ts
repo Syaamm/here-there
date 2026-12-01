@@ -4,12 +4,26 @@ const KEY = 'ht_admin_session';
 
 export type Role = 'user' | 'guest' | 'staff' | 'admin';
 /** The parts of the console an admin can switch on or off for each staff member. */
-export type Permission = 'reports' | 'verification' | 'users' | 'content';
-export const PERMISSIONS: { id: Permission; label: string }[] = [
+export type Area = 'reports' | 'verification' | 'users' | 'content';
+/** The single things staff may do, each its own switch (the server checks them too). */
+export type Action = 'resolve_reports' | 'decide_appeals' | 'hide_messages' | 'warn_users' | 'suspend_users' | 'decide_verification' | 'decide_attendance' | 'remove_content' | 'require_reverification';
+export type Permission = Area | Action;
+export const PERMISSIONS: { id: Area; label: string }[] = [
   { id: 'reports', label: 'Reports' },
   { id: 'verification', label: 'Verification' },
   { id: 'users', label: 'Users' },
   { id: 'content', label: 'Content and attendance' },
+];
+export const ACTIONS: { id: Action; label: string; desc: string }[] = [
+  { id: 'resolve_reports', label: 'Decide reports', desc: 'Take action on a report or close it with no action needed' },
+  { id: 'decide_appeals', label: 'Decide appeals', desc: 'Accept or reject a person’s request for a review' },
+  { id: 'hide_messages', label: 'Hide and restore chat messages', desc: 'Remove a message from a chat, or put it back' },
+  { id: 'warn_users', label: 'Send warnings', desc: 'Warn a person about their behaviour' },
+  { id: 'suspend_users', label: 'Suspend and restore accounts', desc: 'Stop a person using the app, or let them back in' },
+  { id: 'decide_verification', label: 'Approve or reject identity checks', desc: 'Decide the checks waiting under Verification' },
+  { id: 'require_reverification', label: 'Require a new identity check', desc: 'Make a person verify again before they can join or chat' },
+  { id: 'decide_attendance', label: 'Decide attendance', desc: 'Mark who came and settle attendance disputes' },
+  { id: 'remove_content', label: 'Remove activities, trips and members', desc: 'Take a plan down or remove someone from it' },
 ];
 export type Session = { token: string; refreshToken?: string; email: string; role: Role; name: string; permissions?: Permission[] };
 
@@ -22,6 +36,8 @@ export const can = {
   trust: (r: Role) => r === 'admin',
   admin: (r: Role) => r === 'admin',
 };
+/** Whether this person may do one thing: admins always, staff only when an admin switched it on. */
+export const mayDo = (me: { role: Role; permissions?: Permission[] }, p: Permission) => me.role === 'admin' || (me.role === 'staff' && !!me.permissions?.includes(p));
 export const roleLabel = (r: Role | string) => (r === 'admin' ? 'Admin' : r === 'staff' ? 'Staff' : 'Member');
 
 export class ApiError extends Error {

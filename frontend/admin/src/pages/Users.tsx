@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { can, get, post, roleLabel, type Role, type Session } from '../api';
+import { can, get, mayDo, post, roleLabel, type Role, type Session } from '../api';
 import './UserPanel.css';
 import { actionLabel, say, type E } from './Audit';
 import { askChoiceText, askText, cap, Avatar, Chip, ErrorBanner, fmt, FilterBar, Icon, Loading, Page, PageBar, RowMenu, Search, Segmented, urlParam, useAction, usePaneHistory, useUrlParam, useLoad } from '../ui';
@@ -211,7 +211,9 @@ function UserPanel(p: { u: U; me: Session; busy: boolean; onSuspend: (u: U) => v
   const d = detail.data;
   const r = rel.data;
   const canActOn = can.moderate(me.role) && (u.role === 'user' || me.role === 'admin') && u.email !== me.email;
-  const canWarn = canActOn && u.role === 'user';
+  const canWarn = canActOn && u.role === 'user' && mayDo(me, 'warn_users');
+  const canSuspend = canActOn && mayDo(me, 'suspend_users');
+  const canReverify = u.role === 'user' && mayDo(me, 'require_reverification');
   const trust = can.trust(me.role) && u.role === 'user';
   const name = u.displayName ?? u.email;
   const menu = [
@@ -244,13 +246,15 @@ function UserPanel(p: { u: U; me: Session; busy: boolean; onSuspend: (u: U) => v
             {isGuest(u) && <Chip value="Guest" tone="plain" />}
           </div>
         </div>
-        {(canActOn || trust || menu.length > 0) && (
+        {(canSuspend || canWarn || canReverify || trust || menu.length > 0) && (
           <div className="up-actions">
-            {canActOn &&
+            {(canSuspend || canWarn) &&
               (u.state === 'suspended' ? (
+                canSuspend && (
                 <button className="btn primary small" onClick={() => p.onRestore(u)} disabled={p.busy}>
                   Restore
                 </button>
+                )
               ) : (
                 <>
                   {canWarn && (
@@ -258,12 +262,14 @@ function UserPanel(p: { u: U; me: Session; busy: boolean; onSuspend: (u: U) => v
                       Warn
                     </button>
                   )}
-                  <button className="btn small suspend" onClick={() => p.onSuspend(u)} disabled={p.busy}>
-                    Suspend
-                  </button>
+                  {canSuspend && (
+                    <button className="btn small suspend" onClick={() => p.onSuspend(u)} disabled={p.busy}>
+                      Suspend
+                    </button>
+                  )}
                 </>
               ))}
-            {trust && u.state === 'active' && ['verified', 'pending'].includes(u.eligibility) && (
+            {canReverify && u.state === 'active' && ['verified', 'pending'].includes(u.eligibility) && (
               <button className="btn small" onClick={() => p.onReverify(u)} disabled={p.busy}>
                 Require re-verification
               </button>

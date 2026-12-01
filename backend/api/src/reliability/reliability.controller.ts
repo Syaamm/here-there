@@ -120,6 +120,7 @@ export class ReliabilityService {
     const reports = await this.prisma.report.findMany({
       where: {
         status: 'resolved',
+        voidedAt: null,
         resolvedAt: { gt: horizon },
         OR: [{ targetType: 'user', targetId: { in: ids } }, { targetType: 'activity', targetId: { in: myActivities.map((a) => a.id) } }, { targetType: 'trip', targetId: { in: myTrips.map((t) => t.id) } }],
       },
@@ -436,7 +437,7 @@ export class ReliabilityService {
         this.prisma.activity.findMany({ where: { hostId: p.hostId, id: { not: r.targetId } }, select: { id: true } }),
         this.prisma.trip.findMany({ where: { hostId: p.hostId, id: { not: r.targetId } }, select: { id: true } }),
       ]);
-      const earlier = await this.prisma.report.count({ where: { category: 'host_no_show', status: 'resolved', targetId: { in: [...hostActs, ...hostTrips].map((x) => x.id) } } });
+      const earlier = await this.prisma.report.count({ where: { category: 'host_no_show', status: 'resolved', voidedAt: null, targetId: { in: [...hostActs, ...hostTrips].map((x) => x.id) } } });
       out.set(r.id, {
         plan: { title: p.title, startsAt: p.startsAt, endsAt: p.endsAt, hostId: p.hostId },
         attendees: attendees.length,
@@ -585,7 +586,7 @@ export class ReliabilityController {
   }
 
   @Staff(...MOD)
-  @Perm('content')
+  @Perm('content', 'decide_attendance')
   @Post('admin/no-shows/:markId/decision')
   decide(@CurrentUser() actor: User, @Param('markId') markId: string, @Body() body: unknown) {
     return this.reliability.decide(actor, markId, body);

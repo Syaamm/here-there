@@ -177,6 +177,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
     const found = await this.prisma.report.findMany({
       where: {
         status: 'resolved',
+        voidedAt: null,
         reporterId: { not: me.id },
         OR: [
           { targetType: 'user', targetId: me.id },
@@ -247,7 +248,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
       items: page.items.map((x) => {
         const r = reports.find((y) => y.id === reportOf(x));
         // what became of the report: only an accepted review changes it
-        const now = x.state !== 'upheld' || !r ? 'stands' : r.status === 'dismissed' ? 'voided' : r.status === 'resolved' ? 'decided_again' : 'being_reviewed';
+        const now = x.state !== 'upheld' || !r ? 'stands' : r.status === 'dismissed' || r.voidedAt ? 'voided' : r.status === 'resolved' ? 'decided_again' : 'being_reviewed';
         return { id: x.id, state: x.state as 'upheld' | 'rejected', note: x.decision, decidedAt: x.decidedAt, reportId: r?.id ?? null, category: r?.category ?? null, about: r ? (what.get(r.id) ?? null) : null, outcome: now as 'stands' | 'voided' | 'decided_again' | 'being_reviewed' };
       }),
     };
@@ -301,7 +302,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
   /** One decision about the person, by id (an alert opens exactly this one, whatever page of their list it is on). */
   async aboutMeOne(me: User, id: string) {
     const r = await this.prisma.report.findUnique({ where: { id } });
-    if (!r || r.status !== 'resolved' || r.reporterId === me.id || !(await this.isAbout(r, me.id))) throw E.notFound('Report');
+    if (!r || r.status !== 'resolved' || r.voidedAt || r.reporterId === me.id || !(await this.isAbout(r, me.id))) throw E.notFound('Report');
     const a = (await this.reviewsFor([r], me.id)).get(r.id);
     return this.aboutRow(r, a,(await this.whatWasReported([r])).get(r.id), (await this.actionsTaken([r], me.id)).get(r.id));
   }
@@ -488,7 +489,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
       target,
       reporter: { filed, actionTaken, noAction },
       reopened: !!r.reopenedAt && (r.status === 'open' || r.status === 'in_review'),
-      closing: r.status === 'resolved' || r.status === 'dismissed' ? { status: r.status, note: r.resolution, at: r.resolvedAt } : null,
+      closing: r.status === 'resolved' || r.status === 'dismissed' ? { status: r.status, note: r.resolution, at: r.resolvedAt, voidedAt: r.voidedAt } : null,
       actions: done.sort((a, b) => +a.at - +b.at).map((d) => ({ at: d.at, by: d.actorId ? (doer.get(d.actorId) ?? 'A staff member') : 'The system', text: d.text })),
       events: events.map((e) => ({ at: e.createdAt, action: e.action, by: e.actorId ? (who.get(e.actorId) ?? (roleOf.get(e.actorId) === 'admin' ? 'An admin' : 'A staff member')) : 'The system' })),
     };
@@ -859,21 +860,21 @@ export class ModerationController {
   }
 
   @Staff(...MOD)
-  @Perm('reports')
+  @Perm('reports', 'hide_messages')
   @Post('admin/messages/:id/remove')
   async remove(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     return this.moderation.removeMessage(actor, id, body);
   }
 
   @Staff(...MOD)
-  @Perm('reports')
+  @Perm('reports', 'hide_messages')
   @Post('admin/messages/:id/restore')
   async restore(@CurrentUser() actor: User, @Param('id') id: string) {
     return this.moderation.restoreMessage(actor, id);
   }
 
   @Staff(...MOD)
-  @Perm('reports')
+  @Perm('reports', 'warn_users')
   @Post('admin/users/:id/warn')
   async warn(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     return this.moderation.warn(actor, id, body);

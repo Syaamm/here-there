@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { get, post, type Session } from '../api';
+import { get, mayDo, post, type Session } from '../api';
 import { askChoiceText, askConfirm, Avatar, Chip, ErrorBanner, FilterBar, fmt, Loading, Page, PageBar, Search, Segmented, useAction, useLoad } from '../ui';
 
 type V = { id: string; provider?: string | null; method?: string | null; providerRef: string | null; eligibility: string; createdAt: string; user: { id: string; email: string; displayName?: string; homeCity?: string } };
@@ -25,7 +25,7 @@ function download(rows: Row[], name: string) {
 
 // Waiting: applications for Manual Review, which the admin approves or rejects here. A check run by an identity provider (Persona, Veriff,
 // iDenfy) is decided by the provider, so it only shows as waiting. The other tabs are a record.
-export function VerificationsPage({ me: _me }: { me: Session }) {
+export function VerificationsPage({ me }: { me: Session }) {
   const [status, setStatus] = useState<Status>('pending');
   const [q, setQ] = useState('');
   const [term, setTerm] = useState('');
@@ -105,7 +105,7 @@ export function VerificationsPage({ me: _me }: { me: Session }) {
                       {v.eligibility === 'pending' ? 'Applied' : 'Joined'}{' '}
                       {fmt(v.createdAt)}
                     </span>
-                    {v.eligibility === 'pending' && v.provider === 'manual' ? (
+                    {v.eligibility === 'pending' && v.provider === 'manual' && mayDo(me, 'decide_verification') ? (
                       <span className="row" style={{ gap: 8 }}>
                         <button className="btn small primary" disabled={decide.busy} onClick={() => approve(v)}>
                           Approve

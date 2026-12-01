@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, get, PERMISSIONS, post, roleLabel, saveSession, setRefreshToken, setToken, type Permission, type Role, type Session } from '../api';
+import { ACTIONS, api, get, PERMISSIONS, post, roleLabel, saveSession, setRefreshToken, setToken, type Permission, type Role, type Session } from '../api';
 import { Select, useBackdropClose } from '../controls';
 import { askConfirm, Avatar, Chip, Empty, errMsg, ErrorBanner, FilterBar, Icon, Loading, Page, Search, useAction, useLoad } from '../ui';
 
 type Member = { id: string; email: string; displayName: string | null; photoUrl: string | null; role: Role; permissions: Permission[]; state: string; mfaEnabled: boolean; mustChangePassword: boolean; createdAt: string };
 const MIN = 10; // the same minimum the server asks for
 
-const ALL_PERMS = PERMISSIONS.map((p) => p.id);
+const ALL_PERMS: Permission[] = [...PERMISSIONS.map((p) => p.id), ...ACTIONS.map((a) => a.id)];
 
 /** Admin only: the console's accounts. Staff use only the parts an admin allows. */
 export function StaffPage({ me }: { me: Session }) {
@@ -90,6 +90,7 @@ export function StaffPage({ me }: { me: Session }) {
                           {PERMISSIONS.filter((p) => m.permissions.includes(p.id)).map((p) => (
                             <Chip key={p.id} value={p.label} tone="ok" />
                           ))}
+                          {ACTIONS.filter((a) => m.permissions.includes(a.id)).length > 0 && <Chip value={`${ACTIONS.filter((a) => m.permissions.includes(a.id)).length} of ${ACTIONS.length} actions`} tone="line" />}
                         </div>
                       )}
                     </td>
@@ -210,7 +211,7 @@ function StaffDialog({ start, person, own, onPassword, onClose, onSave }: { own?
     setPassword(v);
     setShow(true);
   };
-  const DESC: Record<Permission, string> = { reports: 'Read and decide reports and appeals', verification: 'See identity checks and download lists', users: 'Look people up, warn or suspend them', content: 'See activities and trips, remove them' };
+  const DESC: Record<string, string> = { reports: 'Read and decide reports and appeals', verification: 'See identity checks and download lists', users: 'Look people up, warn or suspend them', content: 'See activities and trips, remove them' };
   const shownName = editing ? (person?.name ?? email) : name || 'New staff member';
   return (
     <dialog ref={ref} className="dialog staff-dlg" onCancel={(e) => (e.preventDefault(), void close())} aria-labelledby="staff-dlg" {...backdrop}>
@@ -278,6 +279,25 @@ function StaffDialog({ start, person, own, onPassword, onClose, onSave }: { own?
             ))}
           </div>
         </section>
+        )}
+        {!own && (
+          <section className="sd-sec">
+            <h3>Can do</h3>
+            <ul className="sd-actions">
+              {ACTIONS.map((a) => (
+                <li key={a.id}>
+                  <label className="sd-switch">
+                    <span>
+                      <strong>{a.label}</strong>
+                      <small>{a.desc}</small>
+                    </span>
+                    <input type="checkbox" role="switch" checked={perms.includes(a.id)} onChange={() => toggle(a.id)} aria-label={a.label} />
+                    <i aria-hidden="true" />
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         <div className="row end sd-foot">
           <button type="button" className="btn" onClick={() => void close()}>

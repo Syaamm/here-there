@@ -48,8 +48,7 @@ export default function ReportUpdate() {
           <Txt style={{ fontSize: 16, lineHeight: 23, fontWeight: '600' }}>{t(r.outcome)}</Txt>
           {decided ? (
             <>
-              <Txt variant="label" color={c.muted}>{t('What staff decided')}</Txt>
-              <Txt style={{ fontSize: 16, lineHeight: 23 }}>{r.decision?.trim() ? r.decision : t('A moderator looked at it. No further note was written.')}</Txt>
+              {/* the reporter is only told whether action was taken: the staff's own note stays with staff */}
               {r.decidedAt ? <Txt variant="small" color={c.muted}>{t('Decided {date}', { date: dateText(r.decidedAt) })}</Txt> : null}
               <Txt variant="small" color={c.muted}>{t('Thank you for telling us.')}</Txt>
             </>

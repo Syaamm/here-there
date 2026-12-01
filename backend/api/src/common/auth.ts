@@ -48,7 +48,8 @@ export const Public = () => SetMetadata(IS_PUBLIC, true);
 /** Restrict a route to staff roles (admin console). */
 export const Staff = (...roles: string[]) => SetMetadata(STAFF, roles);
 /** The part of the console a route belongs to. Staff reach it only when an admin has given them that permission; admins always do. */
-export const Perm = (permission: StaffPermission) => SetMetadata(PERMISSION, permission);
+/** Name more than one and staff need all of them (the part of the console, then the action). */
+export const Perm = (...permissions: StaffPermission[]) => SetMetadata(PERMISSION, permissions);
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): User => {
   return ctx.switchToHttp().getRequest().user;
 });
@@ -117,8 +118,8 @@ export class AuthGuard implements CanActivate {
     if (staff && !staff.includes(user.role)) throw E.forbidden('FORBIDDEN', 'Insufficient role');
     // staff work for the whole service, and reach only the parts an admin allowed
     if (staff && user.role === 'staff') {
-      const need = this.reflector.getAllAndOverride<string | undefined>(PERMISSION, targets);
-      if (need && !user.staffPermissions.includes(need)) throw E.forbidden('NO_PERMISSION', 'An admin has not given you access to this part of the console.');
+      const need = this.reflector.getAllAndOverride<string[] | undefined>(PERMISSION, targets);
+      if (need && !need.every((p) => user.staffPermissions.includes(p))) throw E.forbidden('NO_PERMISSION', 'An admin has not given you access to this part of the console.');
     }
     // an account an administrator just made reaches nothing in the console until its owner has chosen their own password (POST /v1/me/password stays open)
     if (staff && user.mustChangePassword) throw E.forbidden('PASSWORD_CHANGE_REQUIRED', 'Choose your own password before you use the admin console.');

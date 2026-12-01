@@ -507,6 +507,7 @@ model Report {
   escalatedAt     DateTime? // when it passed its answer time and the senior staff were told
   escalationLevel Int       @default(0) // 0 none, 1 senior staff told (answer time passed), 2 nobody took it and every administrator was told (urgent only)
   reopenedAt      DateTime? // when an appeal sent a dismissed report back for a second look
+  voidedAt        DateTime? // when an accepted review voided the action taken: the report stays "action taken" but counts for nothing
   createdAt       DateTime  @default(now())
   resolvedAt      DateTime?
 }
