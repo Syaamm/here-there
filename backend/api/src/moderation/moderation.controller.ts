@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AuditService } from '../common/audit.service';
 import { beforeKeyset, decodeKeyset, pageLimit, sliceKeyset } from '../common/paging';
 import { CurrentUser, Perm, Public, Staff } from '../common/auth';
-import { URGENT_CATEGORIES } from '../common/constants';
+import { REVIEW_WINDOW_DAYS, URGENT_CATEGORIES } from '../common/constants';
 import { E } from '../common/errors';
 import { JobsService } from '../common/jobs.service';
 import { PrismaService } from '../common/prisma.service';
@@ -190,8 +190,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
       take: limit + 1,
     });
     const page = sliceKeyset(found, limit, (r) => r.createdAt);
-    const appeals = await this.prisma.appeal.findMany({ where: { userId: me.id, kind: 'report', targetId: { in: page.items.map((r) => r.id) } } });
-    const byReport = new Map(appeals.map((a) => [a.targetId, a]));
+    const byReport = await this.reviewsFor(page.items, me.id);
     const what = await this.whatWasReported(page.items);
     const taken = await this.actionsTaken(page.items, me.id);
     return {
@@ -200,8 +199,68 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private aboutRow(r: { id: string; category: string; targetType: string; resolvedAt: Date | null; resolution: string | null }, a?: { id: string; state: string; decision: string | null }, what?: { kind: 'message' | 'activity' | 'trip' | 'profile'; text: string | null } | null, taken?: { warning: string | null; messageRemoved: string | null }) {
-    return { id: r.id, category: r.category, targetType: r.targetType, about: what ?? null, taken: taken ?? { warning: null, messageRemoved: null }, decidedAt: r.resolvedAt, decision: r.resolution, appeal: a ? { id: a.id, state: a.state, decision: a.decision } : null, canAppeal: !a };
+  /**
+   * The review the person asked for on each decision, with its conversation and outcome. A decision has one review, whichever way it was
+   * asked for: on the report itself, on the warning it gave, or on the message it hid. They all show on the decision they belong to.
+   */
+  async reviewsFor(reports: { id: string; targetType: string; targetId: string }[], userId: string) {
+    const ids = reports.map((r) => r.id);
+    const warns = await this.prisma.userWarning.findMany({ where: { userId, reportId: { in: ids } }, select: { id: true, reportId: true } });
+    const reportOfTarget = new Map<string, string>([...ids.map((id): [string, string] => [id, id]), ...warns.map((w): [string, string] => [w.id, w.reportId!]), ...reports.filter((r) => r.targetType === 'message').map((r): [string, string] => [r.targetId, r.id])]);
+    const found = await this.prisma.appeal.findMany({
+      where: { userId, targetId: { in: [...reportOfTarget.keys()] }, kind: { in: ['report', 'warning', 'message'] } },
+      include: { thread: { orderBy: { createdAt: 'asc' } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const photos = found.length ? await this.prisma.proofImage.findMany({ where: { appealId: { in: found.map((a) => a.id) } }, select: { appealId: true } }) : [];
+    const out = new Map<string, NonNullable<ReturnType<ModerationService['reviewDto']>>>();
+    for (const a of found) {
+      const rid = reportOfTarget.get(a.targetId ?? '');
+      if (rid && !out.has(rid)) out.set(rid, this.reviewDto(a, photos.filter((p) => p.appealId === a.id).length));
+    }
+    return out;
+  }
+
+  /**
+   * The answers to the person's review requests about decisions on reports: whether it was accepted, what the moderator wrote, and what became of
+   * the report (decided again, closed with no action so nothing counts against them, or left as it was). Newest first, a page at a time.
+   */
+  async reviewResults(me: User, limitRaw?: string, cursorRaw?: string) {
+    const limit = pageLimit(limitRaw, 20);
+    const found = await this.prisma.appeal.findMany({
+      where: { userId: me.id, kind: { in: ['report', 'warning', 'message'] }, state: { in: ['upheld', 'rejected'] }, ...beforeKeyset(decodeKeyset(cursorRaw)) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+    const page = sliceKeyset(found, limit, (x) => x.createdAt);
+    const warnIds = page.items.filter((x) => x.kind === 'warning' && x.targetId).map((x) => x.targetId!);
+    const msgIds = page.items.filter((x) => x.kind === 'message' && x.targetId).map((x) => x.targetId!);
+    const [warns, msgReports] = await Promise.all([
+      warnIds.length ? this.prisma.userWarning.findMany({ where: { id: { in: warnIds } }, select: { id: true, reportId: true } }) : [],
+      msgIds.length ? this.prisma.report.findMany({ where: { targetType: 'message', targetId: { in: msgIds } }, orderBy: { resolvedAt: 'desc' }, select: { id: true, targetId: true } }) : [],
+    ]);
+    const reportOf = (x: { kind: string; targetId: string | null }) => (x.kind === 'report' ? x.targetId : x.kind === 'warning' ? (warns.find((w) => w.id === x.targetId)?.reportId ?? null) : (msgReports.find((r) => r.targetId === x.targetId)?.id ?? null));
+    const reports = await this.prisma.report.findMany({ where: { id: { in: page.items.map(reportOf).filter((x): x is string => !!x) } } });
+    const what = await this.whatWasReported(reports);
+    return {
+      nextCursor: page.nextCursor,
+      items: page.items.map((x) => {
+        const r = reports.find((y) => y.id === reportOf(x));
+        // what became of the report: only an accepted review changes it
+        const now = x.state !== 'upheld' || !r ? 'stands' : r.status === 'dismissed' ? 'voided' : r.status === 'resolved' && r.reopenedAt && r.resolvedAt && r.resolvedAt > r.reopenedAt ? 'decided_again' : 'being_reviewed';
+        return { id: x.id, state: x.state as 'upheld' | 'rejected', note: x.decision, decidedAt: x.decidedAt, reportId: r?.id ?? null, category: r?.category ?? null, about: r ? (what.get(r.id) ?? null) : null, outcome: now as 'stands' | 'voided' | 'decided_again' | 'being_reviewed' };
+      }),
+    };
+  }
+
+  private reviewDto(a: { id: string; state: string; decision: string | null; message: string; createdAt: Date; decidedAt: Date | null; thread: { id: string; fromStaff: boolean; body: string; createdAt: Date }[] }, photos: number) {
+    return { id: a.id, state: a.state, decision: a.decision, message: a.message, createdAt: a.createdAt, decidedAt: a.decidedAt, photos, thread: a.thread.map((m) => ({ id: m.id, fromStaff: m.fromStaff, body: m.body, createdAt: m.createdAt })) };
+  }
+
+  private aboutRow(r: { id: string; category: string; targetType: string; resolvedAt: Date | null; resolution: string | null }, a?: ReturnType<ModerationService['reviewDto']>, what?: { kind: 'message' | 'activity' | 'trip' | 'profile'; text: string | null; inside?: { kind: 'activity' | 'trip' | 'chat'; title: string | null } | null } | null, taken?: { warning: string | null; messageRemoved: string | null }) {
+    // 7 days to ask for a review; with none asked by then, the decision is confirmed as it was
+    const expired = !!r.resolvedAt && Date.now() - +r.resolvedAt > REVIEW_WINDOW_DAYS * 86_400_000;
+    return { id: r.id, category: r.category, targetType: r.targetType, about: what ?? null, taken: taken ?? { warning: null, messageRemoved: null }, decidedAt: r.resolvedAt, decision: r.resolution, appeal: a ?? null, canAppeal: !a && !expired, confirmed: !a && expired, askBy: r.resolvedAt ? new Date(+r.resolvedAt + REVIEW_WINDOW_DAYS * 86_400_000) : null };
   }
 
   /** What staff did alongside a decision, in their own words: the warning that was sent, the reason a message was hidden. Shown with the decision, since these have no alert of their own. */
@@ -221,15 +280,20 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
   async whatWasReported(reports: { id: string; targetType: string; targetId: string }[]) {
     const ids = (type: string) => reports.filter((r) => r.targetType === type).map((r) => r.targetId);
     const [msgs, acts, trips] = await Promise.all([
-      this.prisma.message.findMany({ where: { id: { in: ids('message') } }, select: { id: true, body: true } }),
+      this.prisma.message.findMany({ where: { id: { in: ids('message') } }, select: { id: true, body: true, conversation: { select: { scopeType: true, activity: { select: { title: true } }, trip: { select: { title: true } } } } } }),
       this.prisma.activity.findMany({ where: { id: { in: ids('activity') } }, select: { id: true, title: true } }),
       this.prisma.trip.findMany({ where: { id: { in: ids('trip') } }, select: { id: true, title: true } }),
     ]);
     const text = new Map<string, string>([...msgs.map((m): [string, string] => [m.id, m.body.length > 200 ? m.body.slice(0, 200) + '…' : m.body]), ...acts.map((a): [string, string] => [a.id, a.title]), ...trips.map((t): [string, string] => [t.id, t.title])]);
-    const out = new Map<string, { kind: 'message' | 'activity' | 'trip' | 'profile'; text: string | null }>();
+    // a message: in which chat it was sent (the activity's or the trip's chat, or a private chat between two travellers)
+    const inside = new Map<string, { kind: 'activity' | 'trip' | 'chat'; title: string | null }>(
+      msgs.map((m) => [m.id, m.conversation.scopeType === 'activity' ? { kind: 'activity' as const, title: m.conversation.activity?.title ?? null } : m.conversation.scopeType === 'trip' ? { kind: 'trip' as const, title: m.conversation.trip?.title ?? null } : { kind: 'chat' as const, title: null }]),
+    );
+    const out = new Map<string, { kind: 'message' | 'activity' | 'trip' | 'profile'; text: string | null; inside?: { kind: 'activity' | 'trip' | 'chat'; title: string | null } | null }>();
     for (const r of reports) {
       if (r.targetType === 'user') out.set(r.id, { kind: 'profile', text: null });
-      else if (r.targetType === 'message' || r.targetType === 'activity' || r.targetType === 'trip') out.set(r.id, { kind: r.targetType, text: text.get(r.targetId) ?? null });
+      else if (r.targetType === 'message') out.set(r.id, { kind: 'message', text: text.get(r.targetId) ?? null, inside: inside.get(r.targetId) ?? null });
+      else if (r.targetType === 'activity' || r.targetType === 'trip') out.set(r.id, { kind: r.targetType, text: text.get(r.targetId) ?? null });
     }
     return out;
   }
@@ -238,8 +302,8 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
   async aboutMeOne(me: User, id: string) {
     const r = await this.prisma.report.findUnique({ where: { id } });
     if (!r || r.status !== 'resolved' || r.reporterId === me.id || !(await this.isAbout(r, me.id))) throw E.notFound('Report');
-    const a = await this.prisma.appeal.findFirst({ where: { userId: me.id, kind: 'report', targetId: r.id } });
-    return this.aboutRow(r, a ?? undefined, (await this.whatWasReported([r])).get(r.id), (await this.actionsTaken([r], me.id)).get(r.id));
+    const a = (await this.reviewsFor([r], me.id)).get(r.id);
+    return this.aboutRow(r, a,(await this.whatWasReported([r])).get(r.id), (await this.actionsTaken([r], me.id)).get(r.id));
   }
 
   /**
@@ -387,10 +451,46 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
     const actors = await this.prisma.profile.findMany({ where: { userId: { in: [...new Set(events.map((e) => e.actorId).filter((x): x is string => !!x))] } }, select: { userId: true, displayName: true, user: { select: { role: true } } } });
     const who = new Map(actors.map((a) => [a.userId, a.displayName]));
     const roleOf = new Map(actors.map((a) => [a.userId, a.user.role]));
+    // What was actually done, in words: the warning sent, the message hidden, a suspension or a new identity check. Each is recorded on its own
+    // (the typed reason belongs to it, not to the closing of the report), so they are gathered here and told one by one.
+    const subjectId = (await this.targetUsers([r])).get(r.id) ?? null;
+    const subjectName = (subjectId ? await name(subjectId) : null) ?? 'the person';
+    const [warns, hides, others] = await Promise.all([
+      this.prisma.userWarning.findMany({ where: { reportId: id }, select: { reason: true, createdAt: true, createdById: true } }),
+      r.targetType === 'message' ? this.prisma.auditEvent.findMany({ where: { action: 'message.removed', objectType: 'message', objectId: r.targetId } }) : Promise.resolve([]),
+      subjectId && r.resolvedAt
+        ? this.prisma.auditEvent.findMany({ where: { objectType: 'user', objectId: subjectId, action: { in: ['user.suspend', 'verification.reverification_required'] }, createdAt: { gte: new Date(+r.resolvedAt - 10 * 60_000), lte: new Date(+r.resolvedAt + 60_000) } } })
+        : Promise.resolve([]),
+    ]);
+    const meta = (s: string | null): Record<string, unknown> => {
+      try {
+        return s ? (JSON.parse(s) as Record<string, unknown>) : {};
+      } catch {
+        return {};
+      }
+    };
+    const done: { at: Date; actorId: string | null; text: string }[] = [
+      ...warns.map((w) => ({ at: w.createdAt, actorId: w.createdById, text: `Sent a warning to ${subjectName}: “${w.reason}”` })),
+      ...hides.map((h) => ({ at: h.createdAt, actorId: h.actorId, text: `Hid the message from the chat. Reason given: “${String(meta(h.metadata).reason ?? '')}”` })),
+      ...others.map((o) => {
+        const m = meta(o.metadata);
+        return {
+          at: o.createdAt,
+          actorId: o.actorId,
+          text: o.action === 'user.suspend' ? `Suspended ${subjectName} ${m.days ? `for ${m.days} ${Number(m.days) === 1 ? 'day' : 'days'}` : 'until restored'}. Reason given: “${String(m.reason ?? '')}”` : `Asked ${subjectName} to verify their identity again${m.note ? `: “${String(m.note)}”` : ''}`,
+        };
+      }),
+    ];
+    const doers = await this.prisma.profile.findMany({ where: { userId: { in: [...new Set(done.map((d) => d.actorId).filter((x): x is string => !!x))] } }, select: { userId: true, displayName: true, user: { select: { role: true } } } });
+    const doer = new Map(doers.map((a) => [a.userId, a.displayName ?? (a.user.role === 'admin' ? 'An admin' : 'A staff member')]));
     return {
       id,
       target,
       reporter: { filed, actionTaken, noAction },
+      reopened: !!r.reopenedAt && (r.status === 'open' || r.status === 'in_review'),
+      appealAccepted: r.status === 'resolved' && !!(await this.prisma.appeal.findFirst({ where: { state: 'upheld', kind: { in: ['report', 'warning', 'message'] }, targetId: { in: [id, ...(await this.prisma.userWarning.findMany({ where: { reportId: id }, select: { id: true } })).map((w) => w.id), ...(r.targetType === 'message' ? [r.targetId] : [])] } }, select: { id: true } })),
+      closing: r.status === 'resolved' || r.status === 'dismissed' ? { status: r.status, note: r.resolution, at: r.resolvedAt } : null,
+      actions: done.sort((a, b) => +a.at - +b.at).map((d) => ({ at: d.at, by: d.actorId ? (doer.get(d.actorId) ?? 'A staff member') : 'The system', text: d.text })),
       events: events.map((e) => ({ at: e.createdAt, action: e.action, by: e.actorId ? (who.get(e.actorId) ?? (roleOf.get(e.actorId) === 'admin' ? 'An admin' : 'A staff member')) : 'The system' })),
     };
   }
@@ -402,7 +502,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
     return { total, open: light.filter((x) => x.status === 'open').length, inReview: light.filter((x) => x.status === 'in_review').length, urgent: light.filter((x) => x.priority === 'urgent').length, overdue: light.filter((x) => x.overdue).length, openIds: light.filter((x) => x.status === 'open').map((x) => x.id) };
   }
 
-  async queue(status?: string, category?: string, now = new Date(), paging: { limit?: string; cursor?: string; q?: string; who?: string; page?: string; kind?: string } = {}) {
+  async queue(status?: string, category?: string, now = new Date(), paging: { limit?: string; cursor?: string; q?: string; who?: string; page?: string; kind?: string; focus?: string } = {}) {
     // Waiting reports (status open, in_review, or waiting for both): in queue order, a page at a time (default 50) with a cursor for the next; only the
     // page is filled in. Finished ones: newest first, a page at a time (default 200) with a cursor for the next.
     // "disputed" is not a status of its own: it is a decided report (action taken) whose person has asked for a review that is still open.
@@ -429,11 +529,17 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
           const pageSize = pageLimit(paging.limit, 20, 50);
           const total = await this.prisma.report.count({ where });
           const pages = Math.max(1, Math.ceil(total / pageSize));
-          const page = Math.min(pages, Math.max(1, Math.floor(Number(paging.page)) || 1));
-          numbered = { page, pages, total, pageSize };
           // "Action taken" / "No action needed": the one acted on last comes first; any other list: newest filed first
           const done = status === 'resolved' || status === 'dismissed';
           const order: Prisma.ReportOrderByWithRelationInput[] = [...(done ? [{ resolvedAt: { sort: 'desc' as const, nulls: 'last' as const } }] : []), { createdAt: 'desc' }, { id: 'desc' }];
+          // a link to one report ("Open the report"): the page that holds it, so it is on screen and selected
+          let wanted = Number(paging.page);
+          if (paging.focus) {
+            const at = (await this.prisma.report.findMany({ where, orderBy: order, select: { id: true } })).findIndex((x) => x.id === paging.focus);
+            if (at >= 0) wanted = Math.floor(at / pageSize) + 1;
+          }
+          const page = Math.min(pages, Math.max(1, Math.floor(wanted) || 1));
+          numbered = { page, pages, total, pageSize };
           return this.prisma.report.findMany({ where, orderBy: order, skip: (page - 1) * pageSize, take: pageSize, include });
         })()
       : waiting
@@ -445,7 +551,8 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
             ordered = [...ordered].sort((a, b) => +b.createdAt - +a.createdAt || (a.id < b.id ? 1 : -1));
             const pageSize = pageLimit(paging.limit, 20, 50);
             const pages = Math.max(1, Math.ceil(ordered.length / pageSize));
-            const page = Math.min(pages, Math.max(1, Math.floor(Number(paging.page)) || 1));
+            const at = paging.focus ? ordered.findIndex((x) => x.id === paging.focus) : -1;
+            const page = Math.min(pages, Math.max(1, Math.floor(at >= 0 ? Math.floor(at / pageSize) + 1 : Number(paging.page)) || 1));
             numbered = { page, pages, total: ordered.length, pageSize };
             start = (page - 1) * pageSize;
             const rowsOfPage = ordered.slice(start, start + pageSize);
@@ -520,7 +627,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
         repeatOffender: subject ? (flags.get(subject) ?? null) : null,
       };
     });
-    return { items: numbered ? items : orderQueue(items), nextCursor, ...(numbered ?? {}) };
+    return { items: numbered ? items : orderQueue(items), nextCursor, ...(numbered ? { ...(numbered as object), focused: paging.focus ?? null } : {}) };
   }
 
   /** Who is carrying what: each moderator's open reports, how long the oldest has waited, and what the queue looks like. */
@@ -722,6 +829,11 @@ export class ModerationController {
   @Get('me/reports/:id')
   mineOne(@CurrentUser() me: User, @Param('id') id: string) {
     return this.moderation.mineOne(me, id);
+  }
+
+  @Get('me/review-results')
+  reviewResults(@CurrentUser() me: User, @Query('limit') limit?: string, @Query('cursor') cursor?: string) {
+    return this.moderation.reviewResults(me, limit, cursor);
   }
 
   @Get('me/reports-about-me/:id')

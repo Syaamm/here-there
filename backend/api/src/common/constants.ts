@@ -22,3 +22,6 @@ export type Role = 'user' | 'guest' | (typeof STAFF_ROLES)[number];
 
 /** How many times the dates of one trip can be changed through date polls. After that its dates stay as they are. */
 export const MAX_DATE_CHANGES = 5;
+
+/** A person can ask for a review of a decision about them for this many days; after that the decision is confirmed as it is. */
+export const REVIEW_WINDOW_DAYS = 7;

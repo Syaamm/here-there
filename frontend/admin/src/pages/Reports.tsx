@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { HubContext } from './reportsHubContext';
 import { ApiError, can, get, post, type Session } from '../api';
@@ -145,13 +145,16 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
   // A search stays inside the tab and the type that are chosen (Waiting, Action taken, No action needed). The one exception is a
   // search opened from a person's profile ("Reports against"): that looks across every state until a tab is picked.
   const [allStates, setAllStates] = useState(() => !!urlParam('q'));
-  const pickStatus = (s: 'waiting' | 'resolved' | 'dismissed') => (setAllStates(false), setStatus(s));
+  const pickStatus = (s: 'waiting' | 'resolved' | 'dismissed') => (setAllStates(false), setJump(null), setStatus(s));
   const everyState = allStates && !!term;
   const [pageNo, setPageNo] = useState(1);
   useEffect(() => setPageNo(1), [term, who, status, category, everyState]);
-  const params = new URLSearchParams({ limit: '20', page: String(pageNo), ...(!focusId && !everyState && { status }), ...(category && { category }), ...(term && { q: term, who }) });
+  // a report linked from elsewhere that is not on the page on screen: ask for the page that holds it (`jump`), then stay on that page
+  const [jump, setJump] = useState<string | null>(null);
+  const jumpTried = useRef<string | null>(null);
+  const params = new URLSearchParams({ limit: '20', page: String(pageNo), ...(!focusId && !everyState && { status }), ...(category && { category }), ...(term && { q: term, who }), ...(jump && { focus: jump }) });
   // every list is read a page at a time (Waiting too: in queue order, urgent first), "Load more" asks for the next page
-  const { data, error, loading, reload } = useLoad(() => get<{ items: R[]; nextCursor?: string | null; page?: number; pages?: number; total?: number }>('/v1/admin/reports?' + params), [status, category, focusId, term, who, pageNo, everyState], 10000);
+  const { data, error, loading, reload } = useLoad(() => get<{ items: R[]; nextCursor?: string | null; page?: number; pages?: number; total?: number; focused?: string | null }>('/v1/admin/reports?' + params), [status, category, focusId, term, who, pageNo, everyState, jump], 10000);
   // how many wait, for the tab's number (a small summary, not the queue)
   const summary = useLoad(() => get<{ total: number }>('/v1/admin/reports/waiting'), [], 10000);
   const refreshAll = () => (reload(), summary.reload());
@@ -179,6 +182,11 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
         throw e;
       }
     });
+  // after an accepted appeal: void the report (no action, so it never counts against the person) or send it back to be decided again
+  const change = async (r: R, mode: 'void' | 'reopen') => {
+    const note = await askText(mode === 'void' ? 'Void this report' : 'Decide this report again', { label: mode === 'void' ? 'Why (kept with the report)' : 'Why it is decided again (kept with the report)', confirm: mode === 'void' ? 'Void report' : 'Reopen report' });
+    if (note) act.run(() => post('/v1/admin/reports/' + r.id + '/change-after-appeal', { mode, note }));
+  };
   const restore = (r: R) => act.run(() => post('/v1/admin/messages/' + r.message!.id + '/restore'));
 
   const [sel, setSel] = useUrlParam<string>('report');
@@ -189,8 +197,16 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
   usePaneHistory(pane, setPane, true, () => setSel(null)); // the phone's Back returns to the list
   useEffect(() => {
     // the report on screen is no longer in the list (it was just resolved): back to the list, not to some other report
-    if (pane === 'detail' && ready && sel && !items.some((r) => r.id === sel)) (setPane('list'), setSel(null));
-  }, [pane, ready, sel, items]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!ready || !sel || items.some((r) => r.id === sel)) return;
+    // opened from a link and not on this page: find its page first
+    if (jumpTried.current !== sel && !focusId) {
+      jumpTried.current = sel;
+      setJump(sel);
+      return;
+    }
+    if (jump) return;
+    if (pane === 'detail') (setPane('list'), setSel(null));
+  }, [pane, ready, sel, items, jump]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -273,10 +289,10 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
                 ),
               )}
             </div>
-            {!focusId && <PageBar page={data?.page ?? 1} pages={data?.pages ?? 1} total={data?.total ?? items.length} noun={['report', 'reports']} onPage={setPageNo} busy={loading} />}
+            {!focusId && <PageBar page={data?.page ?? 1} pages={data?.pages ?? 1} total={data?.total ?? items.length} noun={['report', 'reports']} onPage={(p) => (setJump(null), setPageNo(p))} busy={loading} />}
           </section>
           <section className="split-detail" aria-label="Report">
-            {selected &&<Detail key={selected.id} r={selected} mod={mod} busy={act.busy} openUser={openUser} from={`report:${selected.id}:${status}`} canSeePeople={me.role === 'admin' || !!me.permissions?.includes('users')} me={me} onResolve={resolve} onRestore={restore} />}
+            {selected &&<Detail key={selected.id} r={selected} mod={mod} busy={act.busy} openUser={openUser} from={`report:${selected.id}:${status}`} canSeePeople={me.role === 'admin' || !!me.permissions?.includes('users')} me={me} onResolve={resolve} onRestore={restore} onChange={change} />}
           </section>
         </div>
       )}
@@ -284,7 +300,7 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
   );
 }
 
-function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: (id: string, from?: string) => void; from: string; canSeePeople: boolean; onResolve: (r: R, s: 'resolved' | 'dismissed', note: string, pending?: { hide?: string; warn?: string; verify?: string; suspend?: { days?: number; reason: string } }) => void; onRestore: (r: R) => void }) {
+function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: (id: string, from?: string) => void; from: string; canSeePeople: boolean; onResolve: (r: R, s: 'resolved' | 'dismissed', note: string, pending?: { hide?: string; warn?: string; verify?: string; suspend?: { days?: number; reason: string } }) => void; onRestore: (r: R) => void; onChange: (r: R, mode: 'void' | 'reopen') => void }) {
   const { r, mod, busy } = p;
   const [note, setNote] = useState('');
   const active = activeOf(r);
@@ -322,7 +338,8 @@ function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: 
   const history: { at: string | null; text: string }[] = [{ at: r.createdAt, text: `Filed by ${byOf(r)}` }];
   if (escalated) history.push({ at: r.escalatedAt ?? r.answerBy ?? null, text: 'Passed to a senior team member' });
   // a decided report names who decided it (the server records the decider on the report)
-  if (!active) history.push({ at: r.resolvedAt ?? null, text: `${r.status === 'resolved' ? 'Action taken' : 'No action needed'}${r.assignedName ? ` by ${r.assignedName}` : ''}${r.resolution ? `: ${cap(r.resolution)}` : ''}` });
+  // (what the action was, and the words typed for the person, are under "Outcome" above: the history only says when and by whom)
+  if (!active) history.push({ at: r.resolvedAt ?? null, text: `${r.status === 'resolved' ? 'Closed with action taken' : 'Closed, no action needed'}${r.assignedName ? ` by ${r.assignedName}` : ''}` });
 
   return (
     <div className="detail-scroll">
@@ -346,7 +363,7 @@ function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: 
         <PersonCard title="Reported by" id={r.reporter.id} name={byOf(r)} canOpen={p.canSeePeople} onOpen={p.openUser ? () => p.openUser!(r.reporter.id, p.from) : undefined} />
       </div>
 
-      <WhatHappened id={r.id} />
+      <WhatHappened id={r.id} onChange={mod ? (m) => p.onChange(r, m) : undefined} busy={busy} />
 
       {r.target ? (
         <div className="box">
@@ -383,10 +400,9 @@ function Detail(p: { r: R; me: Session; mod: boolean; busy: boolean; openUser?: 
           </dl>
           {r.target.description ? <p className="quote">{cap(r.target.description)}</p> : null}
           <div className="actions-bar" style={{ marginTop: 8 }}>
-            {/* the public page of the plan (the API serves it at /a/<id> and /t/<id>), in a new tab */}
-            <a className="btn" href={`/${r.target.type === 'trip' ? 't' : 'a'}/${r.target.id}`} target="_blank" rel="noopener noreferrer">
-              Open {r.target.type === 'trip' ? 'trip' : 'activity'} ↗
-            </a>
+            <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('ht-open-content', { detail: { type: r.target!.type === 'trip' ? 'trip' : 'activity', id: r.target!.id, title: r.target!.title, at: r.target!.startsAt } }))}>
+              Open {r.target.type === 'trip' ? 'trip' : 'activity'} in Content
+            </button>
           </div>
         </div>
       ) : null}
@@ -486,10 +502,18 @@ function EvidenceBox({ e }: { e: Evidence }) {
   );
 }
 
-type Info = { target: { type: string; title: string; lines: string[]; state?: string | null } | null; reporter: { filed: number; actionTaken: number; noAction: number }; events: { at: string; action: string; by: string }[] };
-const STEP: Record<string, string> = { 'report.resolved': 'Action taken', 'report.dismissed': 'Closed, no action needed', 'report.in_review': 'Taken for review', 'report.assign': 'Taken by' };
+type Info = { appealAccepted?: boolean; reopened?: boolean; target: { type: string; title: string; lines: string[]; state?: string | null } | null; reporter: { filed: number; actionTaken: number; noAction: number }; closing: { status: string; note: string | null; at: string | null } | null; actions: { at: string; by: string; text: string }[]; events: { at: string; action: string; by: string }[] };
+/** Each step the system recorded, as a sentence. What was done (warning, hidden message, suspension) comes from `actions`, in the person's own words. */
+const STEP: Record<string, string> = {
+  'report.resolved': 'Closed the report: action taken',
+  'report.dismissed': 'Closed the report: no action needed',
+  'report.in_review': 'Took the report to look at it',
+  'report.assign': 'Took the report to look at it',
+  'report.escalated': 'Passed to a senior team member',
+  'report.urgent_alerted': 'Staff were alerted that this is urgent',
+};
 /** The facts behind a report, read from the server: what was reported, the reporter's record, and each step taken. */
-function WhatHappened({ id }: { id: string }) {
+function WhatHappened({ id, onChange, busy }: { id: string; onChange?: (mode: 'void' | 'reopen') => void; busy?: boolean }) {
   const info = useLoad(() => get<Info>('/v1/admin/reports/' + id), [id]);
   const d = info.data;
   if (info.error) return <p className="small muted">Could not load the full details.</p>;
@@ -497,6 +521,28 @@ function WhatHappened({ id }: { id: string }) {
   const nice = (l: string) => l.replace(/(\d{4}-\d{2}-\d{2}T[\d:.]+Z)/g, (m) => fmt(m));
   return (
     <>
+      {d.appealAccepted && (
+        <div className="box">
+          <span className="label">Appeal accepted</span>
+          <p className="small">The person asked for a review and it was accepted. Change what was done: void this report (it closes with no action and never counts against their reliability), or send it back to be decided again. Either way the warning and any hidden message are undone.</p>
+          {onChange ? (
+            <div className="actions-bar" style={{ marginTop: 8 }}>
+              <button className="btn primary" disabled={busy} onClick={() => onChange('void')}>
+                Void the report
+              </button>
+              <button className="btn" disabled={busy} onClick={() => onChange('reopen')}>
+                Decide again
+              </button>
+            </div>
+          ) : null}
+        </div>
+      )}
+      {d.reopened && (
+        <div className="box">
+          <span className="label">Reopened after an appeal</span>
+          <p className="small">Sent back after an accepted appeal. The earlier warning and hidden message were undone. Choose “No action needed” to void this report, or take a different action.</p>
+        </div>
+      )}
       {d.target && (
         <div className="box">
           <span className="label">
@@ -522,18 +568,40 @@ function WhatHappened({ id }: { id: string }) {
           Has sent {d.reporter.filed} {d.reporter.filed === 1 ? 'report' : 'reports'} in total: {d.reporter.actionTaken} led to action, {d.reporter.noAction} needed no action.
         </p>
       </div>
-      {d.events.length > 0 && (
+      {d.closing && (
+        <div className="box">
+          <span className="label">Outcome</span>
+          <p>
+            <strong>{d.closing.status === 'resolved' ? 'Action was taken' : 'No action was needed'}</strong>
+          </p>
+          {d.actions.length > 0 ? (
+            <ul className="timeline">
+              {d.actions.map((a, i) => (
+                <li key={i}>
+                  <span>{a.text}</span>
+                </li>
+              ))}
+            </ul>
+          ) : d.closing.status === 'resolved' ? (
+            <p className="small muted">The report was closed with no warning, hidden message or suspension recorded.</p>
+          ) : null}
+          {d.closing.note ? <p className="small">Note shown to the person: “{cap(d.closing.note)}”</p> : null}
+        </div>
+      )}
+      {(d.events.length > 0 || d.actions.length > 0) && (
         <div className="box">
           <span className="label">Steps taken</span>
           <ul className="timeline">
-            {d.events.map((e, i) => (
-              <li key={i}>
-                <span className="muted">{fmt(e.at)}</span>
-                <span>
-                  {STEP[e.action] ?? e.action.replace(/[._]/g, ' ')} · {e.by}
-                </span>
-              </li>
-            ))}
+            {[...d.events.map((e) => ({ at: e.at, by: e.by, text: STEP[e.action] ?? cap(e.action.replace(/[._]/g, ' ')) })), ...d.actions]
+              .sort((a, b) => +new Date(a.at) - +new Date(b.at))
+              .map((e, i) => (
+                <li key={i}>
+                  <span className="muted">{fmt(e.at)}</span>
+                  <span>
+                    {e.by === 'The system' ? `${e.text} (automatic)` : `${e.by}: ${e.text}`}
+                  </span>
+                </li>
+              ))}
           </ul>
         </div>
       )}
