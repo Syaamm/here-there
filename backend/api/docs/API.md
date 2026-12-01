@@ -20,7 +20,7 @@ Request bodies and query strings are generated from the same validation rules th
 
 - [Shared links](#shared-links) (4)
 - [HERE activities](#here-activities) (34)
-- [Admin console](#admin-console) (60)
+- [Admin console](#admin-console) (59)
 - [Sign-in and account](#sign-in-and-account) (33)
 - [Safety, blocks and follows](#safety-blocks-and-follows) (17)
 - [Chat and date polls](#chat-and-date-polls) (8)
@@ -1689,36 +1689,6 @@ Responses
 - **401**: Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`
 - **403**: Not allowed. Codes: `ACCOUNT_SUSPENDED`, `ADMIN_ONLY`, `FORBIDDEN`
 - **404**: Not found. Codes: `NOT_FOUND`
-
-### `POST /v1/admin/reports/{id}/change-after-appeal`
-
-**After an accepted appeal: void the report (no action) or send it back to be decided again**
-
-Access: signed in (`Authorization: Bearer <token>`).
-
-Staff only. Roles: staff, admin.
-
-Parameters
-
-| Name | In | Type | Required | Notes |
-| --- | --- | --- | --- | --- |
-| `id` | path | string | yes |  |
-
-Request body (JSON)
-
-| Field | Type | Required | Notes |
-| --- | --- | --- | --- |
-| `mode` | one of: `void`, `reopen` | yes |  |
-| `note` | string (0 to 500 characters) | no |  |
-
-Responses
-
-- **200**: { ok, status: dismissed | open }. The warning given on the report is withdrawn and a message hidden for it is shown again. Only a report with action taken and an accepted appeal.
-- **400**: The request is not acceptable. Codes: `VALIDATION_FAILED`
-- **401**: Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`
-- **403**: Not allowed. Codes: `ACCOUNT_SUSPENDED`, `FORBIDDEN`
-- **404**: Not found. Codes: `NOT_FOUND`
-- **409**: Conflicts with the current state. Codes: `NOTHING_TO_APPEAL`
 
 ### `POST /v1/admin/reports/{id}/resolve`
 

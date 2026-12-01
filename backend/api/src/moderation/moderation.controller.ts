@@ -247,7 +247,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
       items: page.items.map((x) => {
         const r = reports.find((y) => y.id === reportOf(x));
         // what became of the report: only an accepted review changes it
-        const now = x.state !== 'upheld' || !r ? 'stands' : r.status === 'dismissed' ? 'voided' : r.status === 'resolved' && r.reopenedAt && r.resolvedAt && r.resolvedAt > r.reopenedAt ? 'decided_again' : 'being_reviewed';
+        const now = x.state !== 'upheld' || !r ? 'stands' : r.status === 'dismissed' ? 'voided' : r.status === 'resolved' ? 'decided_again' : 'being_reviewed';
         return { id: x.id, state: x.state as 'upheld' | 'rejected', note: x.decision, decidedAt: x.decidedAt, reportId: r?.id ?? null, category: r?.category ?? null, about: r ? (what.get(r.id) ?? null) : null, outcome: now as 'stands' | 'voided' | 'decided_again' | 'being_reviewed' };
       }),
     };
@@ -488,7 +488,6 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
       target,
       reporter: { filed, actionTaken, noAction },
       reopened: !!r.reopenedAt && (r.status === 'open' || r.status === 'in_review'),
-      appealAccepted: r.status === 'resolved' && !!(await this.prisma.appeal.findFirst({ where: { state: 'upheld', kind: { in: ['report', 'warning', 'message'] }, targetId: { in: [id, ...(await this.prisma.userWarning.findMany({ where: { reportId: id }, select: { id: true } })).map((w) => w.id), ...(r.targetType === 'message' ? [r.targetId] : [])] } }, select: { id: true } })),
       closing: r.status === 'resolved' || r.status === 'dismissed' ? { status: r.status, note: r.resolution, at: r.resolvedAt } : null,
       actions: done.sort((a, b) => +a.at - +b.at).map((d) => ({ at: d.at, by: d.actorId ? (doer.get(d.actorId) ?? 'A staff member') : 'The system', text: d.text })),
       events: events.map((e) => ({ at: e.createdAt, action: e.action, by: e.actorId ? (who.get(e.actorId) ?? (roleOf.get(e.actorId) === 'admin' ? 'An admin' : 'A staff member')) : 'The system' })),

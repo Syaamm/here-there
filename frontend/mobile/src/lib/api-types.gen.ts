@@ -68,7 +68,6 @@ export interface ApiRoutes {
   "GET /v1/admin/reports": { query: { status?: string; category?: string; limit?: string; cursor?: string }; errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "UNAUTHENTICATED" | "VALIDATION_FAILED" };
   "GET /v1/admin/reports/{id}": { errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "UNAUTHENTICATED" };
   "POST /v1/admin/reports/{id}/assign": { body: { userId?: string }; errors: "ACCOUNT_SUSPENDED" | "ADMIN_ONLY" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TARGET" | "INVALID_TOKEN" | "NOT_FOUND" | "UNAUTHENTICATED" | "VALIDATION_FAILED" };
-  "POST /v1/admin/reports/{id}/change-after-appeal": { body: { mode: "void" | "reopen"; note?: string }; errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOTHING_TO_APPEAL" | "NOT_FOUND" | "UNAUTHENTICATED" | "VALIDATION_FAILED" };
   "POST /v1/admin/reports/{id}/resolve": { body: { status: "resolved" | "dismissed" | "in_review"; resolution?: string }; errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "NOT_FOUND" | "REPORT_ALREADY_DECIDED" | "UNAUTHENTICATED" | "VALIDATION_FAILED" };
   "GET /v1/admin/reports/waiting": { errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "UNAUTHENTICATED" };
   "GET /v1/admin/reports/workload": { errors: "ACCOUNT_SUSPENDED" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_TOKEN" | "UNAUTHENTICATED" };

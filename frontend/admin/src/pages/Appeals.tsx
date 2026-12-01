@@ -203,13 +203,13 @@ export function AppealsPage({ me, openUser }: { me: Session; openUser?: (id: str
                     <span className="label">The report</span>
                     <p className="small">
                       {selected.state === 'upheld'
-                        ? 'Accepted. Open the report (under Action taken) to void it, so nothing counts against their reliability, or to decide it again.'
+                        ? 'Accepted, so the report was voided: it is closed with no action, the warning and any hidden message were undone, and nothing counts against their reliability.'
                         : selected.state === 'open'
-                          ? 'If you accept this appeal, you can then open the report to void it or decide it again.'
+                          ? 'If you accept this appeal, the report is voided automatically (closed with no action, so nothing counts against their reliability).'
                           : 'The decision on the report stands.'}
                     </p>
                     <div className="actions-bar" style={{ marginTop: 8 }}>
-                      <button className={selected.state === 'upheld' ? 'btn primary' : 'btn'} onClick={() => window.dispatchEvent(new CustomEvent('ht-open-report', { detail: { id: selected.reportId } }))}>
+                      <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('ht-open-report', { detail: { id: selected.reportId, status: selected.state === 'upheld' ? 'dismissed' : 'resolved' } }))}>
                         Open the report
                       </button>
                     </div>
