@@ -2,7 +2,11 @@ export const CATEGORIES = ['coffee', 'drinks', 'food', 'sports', 'culture'] as c
 /** Two kinds of console account: an admin (everything, everywhere) and staff (only their area, only the parts an admin allows). */
 export const STAFF_ROLES = ['staff', 'admin'] as const;
 /** The parts of the console an admin can switch on or off for each staff member. */
-export const STAFF_PERMISSIONS = ['reports', 'verification', 'users', 'content'] as const;
+export const STAFF_AREAS = ['reports', 'verification', 'users', 'content'] as const;
+/** The single things staff may do inside those parts. Each is its own switch, so an admin can let someone read reports but not decide them. */
+export const STAFF_ACTIONS = ['resolve_reports', 'decide_appeals', 'hide_messages', 'warn_users', 'suspend_users', 'decide_verification', 'decide_attendance', 'remove_content', 'require_reverification'] as const;
+/** What an admin can switch on or off for each staff member: the parts of the console, then the actions inside them. */
+export const STAFF_PERMISSIONS = [...STAFF_AREAS, ...STAFF_ACTIONS] as const;
 export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
 export const REPORT_CATEGORIES = [
   'harassment',

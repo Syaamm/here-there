@@ -90,7 +90,7 @@ export class AppealsService {
     } else if (dto.kind === 'report') {
       // the person a report is ABOUT can ask for a review once, after staff took a decision (a person who reports cannot appeal)
       const rep = await this.prisma.report.findUnique({ where: { id: dto.targetId } });
-      if (!rep || rep.status !== 'resolved' || rep.reporterId === me.id || !(await this.about(rep, me.id))) throw E.conflict('NOTHING_TO_APPEAL', 'There is no decision about you to appeal');
+      if (!rep || rep.status !== 'resolved' || rep.voidedAt || rep.reporterId === me.id || !(await this.about(rep, me.id))) throw E.conflict('NOTHING_TO_APPEAL', 'There is no decision about you to appeal');
       targetType = 'report';
       targetId = rep.id;
     } else if (dto.kind === 'warning') {
@@ -121,7 +121,7 @@ export class AppealsService {
       const reportId =
         dto.kind === 'report' ? targetId
         : dto.kind === 'warning' ? (await this.prisma.userWarning.findUnique({ where: { id: targetId }, select: { reportId: true } }))?.reportId
-        : (await this.prisma.report.findFirst({ where: { targetType: 'message', targetId, status: 'resolved' }, orderBy: { createdAt: 'desc' }, select: { id: true } }))?.id;
+        : (await this.prisma.report.findFirst({ where: { targetType: 'message', targetId, status: 'resolved', voidedAt: null }, orderBy: { createdAt: 'desc' }, select: { id: true } }))?.id;
       if (reportId) {
         // the 7 days to ask are counted from the decision; after that it stands as decided (confirmed)
         const decided = (await this.prisma.report.findUnique({ where: { id: reportId }, select: { resolvedAt: true } }))?.resolvedAt;
@@ -276,8 +276,8 @@ export class AppealsService {
       return { type: a.targetType, title: t?.title ?? null };
     }
     if (a.kind === 'report' && a.targetId) {
-      const r = await this.prisma.report.findUnique({ where: { id: a.targetId }, select: { category: true, targetType: true, resolution: true, assignedTo: true, details: true, status: true, createdAt: true, resolvedAt: true } });
-      return r ? { reportCategory: r.category, reportAbout: r.targetType, decidedWith: r.resolution, reportDetails: r.details, reportStatus: r.status, reportedAt: r.createdAt, reportDecidedAt: r.resolvedAt } : null;
+      const r = await this.prisma.report.findUnique({ where: { id: a.targetId }, select: { category: true, targetType: true, resolution: true, assignedTo: true, details: true, status: true, createdAt: true, resolvedAt: true, voidedAt: true } });
+      return r ? { reportCategory: r.category, reportAbout: r.targetType, decidedWith: r.resolution, reportDetails: r.details, reportStatus: r.status, reportVoided: !!r.voidedAt, reportedAt: r.createdAt, reportDecidedAt: r.resolvedAt } : null;
     }
     if (a.kind === 'warning' && a.targetId) {
       const w = await this.prisma.userWarning.findUnique({ where: { id: a.targetId }, select: { reason: true, createdAt: true } });
@@ -358,13 +358,13 @@ export class AppealsService {
   }
 
   /**
-   * An accepted appeal voids the report it is about: the report is closed with no action (so it never counts against the person's reliability), the
+   * An accepted appeal voids the report it is about: the report stays under "action taken" but is marked voided (so it never counts against the person's reliability), the
    * warning given on it is withdrawn and a message hidden for it is shown again. A report that is not "action taken" is left as it is.
    */
   private async voidReport(actor: User, reportId: string, appealId: string, note: string) {
-    const r = await this.prisma.report.findUnique({ where: { id: reportId }, select: { status: true, targetType: true, targetId: true } });
-    if (!r || r.status !== 'resolved') return;
-    await this.prisma.report.update({ where: { id: reportId }, data: { status: 'dismissed', resolution: note || 'Voided after an accepted review', assignedTo: actor.id, resolvedAt: new Date() } });
+    const r = await this.prisma.report.findUnique({ where: { id: reportId }, select: { status: true, targetType: true, targetId: true, voidedAt: true } });
+    if (!r || r.status !== 'resolved' || r.voidedAt) return;
+    await this.prisma.report.update({ where: { id: reportId }, data: { voidedAt: new Date() } });
     await this.prisma.userWarning.updateMany({ where: { reportId, withdrawnAt: null }, data: { withdrawnAt: new Date() } });
     if (r.targetType === 'message') await this.prisma.message.updateMany({ where: { id: r.targetId, moderationState: 'removed' }, data: { moderationState: 'ok', removedBy: null, removedReason: null, removedAt: null } });
     await this.audit.log(actor.id, 'report.voided', 'report', reportId, { appealId });
@@ -415,14 +415,14 @@ export class AppealsController {
   }
 
   @Staff(...STAFF)
-  @Perm('reports')
+  @Perm('reports', 'decide_appeals')
   @Post('admin/appeals/:id/reply')
   staffReply(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     return this.appeals.staffReply(actor, id, body);
   }
 
   @Staff(...STAFF)
-  @Perm('reports')
+  @Perm('reports', 'decide_appeals')
   @Post('admin/appeals/:id/decision')
   decide(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     return this.appeals.decide(actor, id, body);

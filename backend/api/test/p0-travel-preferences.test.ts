@@ -142,9 +142,7 @@ describe('travel preferences from the THERE sign-up', () => {
     await call('PATCH', '/v1/me/profile', u.token, { travelWishlist: ['cities'], travelWindow: 'flexible', travelCompanions: 'open' });
     const gone = await post('/v1/me/delete', u.token, { password: 'a-long-password-1', confirm: 'DELETE' });
     assert.equal(gone.status, 201, JSON.stringify(gone.body));
-    const row = await prisma.profile.findUnique({ where: { userId: u.id } });
-    assert.equal(row.travelWishlist, '');
-    assert.equal(row.travelWindow, null);
-    assert.equal(row.travelCompanions, null);
+    assert.equal(await prisma.profile.count({ where: { userId: u.id } }), 0);
+    assert.equal(await prisma.user.count({ where: { id: u.id } }), 0);
   });
 });

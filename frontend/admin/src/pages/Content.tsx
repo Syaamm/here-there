@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { can, get, post, type Session } from '../api';
+import { can, get, mayDo, post, type Session } from '../api';
 import { DayCard, dayKey, DayLog } from '../DayLog';
 import { DateField, Select } from '../controls';
 import { askText, Chip, urlParam, Empty, ErrorBanner, Loading, Page, PageBar, FilterBar, RowMenu, Search, Segmented, useAction, useLoad, Icon } from '../ui';
@@ -73,7 +73,7 @@ export function ContentPage({ me }: { me: Session }) {
   const base = `/v1/admin/${tab}?${qs}`;
   const list = useLoad(() => get<{ items: (A | T)[]; page?: number; pages?: number; total?: number }>(base), [tab, status, month, pageNo, day, qNow]);
   const act = useAction(() => list.reload());
-  const mod = can.moderate(me.role);
+  const mod = can.moderate(me.role) && mayDo(me, 'remove_content');
   const isAct = tab === 'activities';
 
   const remove = async (id: string, title: string) => {

@@ -1760,7 +1760,7 @@ Staff only. Roles: staff, admin.
 
 Responses
 
-- **200**: { role, permissions }. permissions: the parts of the console this account may use (reports, verification, users, content; all of them for an admin). Every account works for the whole service.
+- **200**: { role, permissions }. permissions: the parts of the console this account may use (reports, verification, users, content) and the single actions it may do (resolve_reports, decide_appeals, hide_messages, warn_users, suspend_users, decide_verification, decide_attendance, remove_content, require_reverification); all of them for an admin. Every account works for the whole service.
 - **401**: Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`
 - **403**: Not allowed. Codes: `ACCOUNT_SUSPENDED`, `FORBIDDEN`
 
@@ -1793,7 +1793,7 @@ Request body (JSON)
 | `email` | string (email) (0 to 254 characters) | yes |  |
 | `displayName` | string (2 to 40 characters) | yes |  |
 | `role` | `"staff"` | no |  |
-| `permissions` | array of one of: `reports`, `verification`, `users`, `content` | no |  |
+| `permissions` | array of one of: `reports`, `verification`, `users`, `content`, `resolve_reports`, `decide_appeals`, `hide_messages`, `warn_users`, `suspend_users`, `decide_verification`, `decide_attendance`, `remove_content`, `require_reverification` | no |  |
 | `password` | string (10 to 200 characters) | yes |  |
 
 Responses
@@ -1844,7 +1844,7 @@ Request body (JSON)
 
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `permissions` | array of one of: `reports`, `verification`, `users`, `content` | no |  |
+| `permissions` | array of one of: `reports`, `verification`, `users`, `content`, `resolve_reports`, `decide_appeals`, `hide_messages`, `warn_users`, `suspend_users`, `decide_verification`, `decide_attendance`, `remove_content`, `require_reverification` | no |  |
 | `email` | string (email) (0 to 254 characters) | no |  |
 | `password` | string (10 to 200 characters) | no |  |
 
@@ -2060,7 +2060,7 @@ Responses
 
 Access: signed in (`Authorization: Bearer <token>`).
 
-Staff only. Roles: admin.
+Staff only. Roles: staff, admin.
 
 Parameters
 
@@ -2159,7 +2159,7 @@ Request body (JSON)
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `role` | one of: `user`, `staff`, `admin` | yes |  |
-| `permissions` | array of one of: `reports`, `verification`, `users`, `content` | no |  |
+| `permissions` | array of one of: `reports`, `verification`, `users`, `content`, `resolve_reports`, `decide_appeals`, `hide_messages`, `warn_users`, `suspend_users`, `decide_verification`, `decide_attendance`, `remove_content`, `require_reverification` | no |  |
 
 Responses
 
@@ -2589,7 +2589,7 @@ Request body (JSON)
 
 Responses
 
-- **200**: { ok: true }. Open plans are cancelled or left first; messages that a report points at are kept for safety review.
+- **200**: { ok: true }. Open plans are cancelled or left first, then the account and all of their data are erased for good: profile and photos, messages, plans they host, reports sent by or about them, appeals, warnings and attendance notes. Only the audit log and the banned-identity list keep an id.
 - **400**: The request is not acceptable. Codes: `VALIDATION_FAILED`
 - **401**: Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`, `WRONG_PASSWORD`
 - **403**: Not allowed. Codes: `ACCOUNT_SUSPENDED`, `STAFF_ACCOUNT`

@@ -118,7 +118,9 @@ function DecisionRow({ x, dot, last, focus, onChanged }: { x: AboutMe; dot: bool
 
           <Text style={label}>{t('WHAT THE MODERATOR DID')}</Text>
           {x.taken?.warning ? <Text style={body}>{t('You were sent a warning: {text}', { text: x.taken.warning })}</Text> : null}
-          {x.taken?.messageRemoved ? <Text style={body}>{t('Your message was hidden. Reason: {text}', { text: x.taken.messageRemoved })}</Text> : null}
+          {/* staff often type one note for both the warning and the hidden message: say it once */}
+          {x.taken?.messageRemoved && x.taken.messageRemoved.trim() === (x.taken.warning ?? '').trim() ? <Text style={body}>{t('Your message was also hidden.')}</Text> : null}
+          {x.taken?.messageRemoved && x.taken.messageRemoved.trim() !== (x.taken.warning ?? '').trim() ? <Text style={body}>{t('Your message was hidden. Reason: {text}', { text: x.taken.messageRemoved })}</Text> : null}
           {x.decision && x.decision !== x.taken?.warning && x.decision !== x.taken?.messageRemoved ? <Text style={body}>{t('Moderator’s note: {text}', { text: x.decision })}</Text> : null}
           {didNothing && !x.decision ? <Text style={body}>{t('A moderator looked at it. No further note was written.')}</Text> : null}
 

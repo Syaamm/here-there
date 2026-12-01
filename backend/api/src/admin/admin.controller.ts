@@ -331,7 +331,7 @@ export class AdminController {
   }
 
   @Staff(...MOD)
-  @Perm('users')
+  @Perm('users', 'suspend_users')
   @Post('users/:id/suspend')
   async suspend(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     const { reason, days } = parse(suspendSchema, body);
@@ -350,7 +350,7 @@ export class AdminController {
   }
 
   @Staff(...MOD)
-  @Perm('users')
+  @Perm('users', 'suspend_users')
   @Post('users/:id/restore')
   async restore(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     const { reason } = parse(reasonSchema, body);
@@ -543,7 +543,7 @@ export class AdminController {
   }
 
   @Staff(...MOD)
-  @Perm('verification')
+  @Perm('verification', 'decide_verification')
   @Post('verifications/:id/decision')
   async decideVerification(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     const { decision, reason } = parse(verificationDecisionSchema, body);
@@ -574,7 +574,8 @@ export class AdminController {
    * Force a new identity check: a security concern or suspected fraud. Takes effect immediately: the user can
    * still browse but cannot create, join or chat until they verify again.
    */
-  @Staff(...TRUST)
+  @Staff(...ALL)
+  @Perm('users', 'require_reverification')
   @Post('users/:id/require-reverification')
   async requireReverification(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     const { reason, note } = parse(reverifySchema, body);
@@ -608,7 +609,7 @@ export class AdminController {
   }
 
   @Staff(...MOD)
-  @Perm('reports')
+  @Perm('reports', 'resolve_reports')
   @Post('reports/:id/assign')
   async assign(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     const { userId } = parse(assignSchema, body ?? {});
@@ -632,7 +633,7 @@ export class AdminController {
   }
 
   @Staff(...MOD)
-  @Perm('reports')
+  @Perm('reports', 'resolve_reports')
   @Post('reports/:id/resolve')
   async resolve(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     const dto = parse(resolveSchema, body);
@@ -716,7 +717,7 @@ export class AdminController {
   }
 
   @Staff(...MOD)
-  @Perm('content')
+  @Perm('content', 'remove_content')
   @Post('activities/:id/remove')
   async removeActivity(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     const { reason } = parse(reasonSchema, body);
@@ -777,7 +778,7 @@ export class AdminController {
   }
 
   @Staff(...MOD)
-  @Perm('content')
+  @Perm('content', 'remove_content')
   @Post('trips/:id/remove')
   async removeTrip(@CurrentUser() actor: User, @Param('id') id: string, @Body() body: unknown) {
     const { reason } = parse(reasonSchema, body);
@@ -787,7 +788,7 @@ export class AdminController {
   }
 
   @Staff(...MOD)
-  @Perm('content')
+  @Perm('content', 'remove_content')
   @Post('activities/:id/members/:userId/remove')
   async removeMember(@CurrentUser() actor: User, @Param('id') id: string, @Param('userId') userId: string) {
     return this.activities.removeMember(actor, id, userId, true);

@@ -154,7 +154,7 @@ async function staffToken() {
   await prisma.region.upsert({ where: { key: 'milan' }, update: {}, create: { key: 'milan', name: 'Milan', kind: 'city', parentKey: 'global', cityKey: 'milan' } });
   await prisma.user.upsert({
     where: { email: 'mod2@example.com' }, update: {},
-    create: { email: 'mod2@example.com', passwordHash: await bcrypt.hash('mod-password-1', 4), role: 'staff', adminRegionKey: 'milan', staffPermissions: ['reports', 'verification', 'users', 'content'], adultConfirmed: true, eligibility: 'verified', profile: { create: { displayName: 'Mod2' } } },
+    create: { email: 'mod2@example.com', passwordHash: await bcrypt.hash('mod-password-1', 4), role: 'staff', adminRegionKey: 'milan', staffPermissions: ['reports', 'verification', 'users', 'content', 'resolve_reports', 'decide_appeals', 'hide_messages', 'warn_users', 'suspend_users', 'decide_verification', 'decide_attendance', 'remove_content'], adultConfirmed: true, eligibility: 'verified', profile: { create: { displayName: 'Mod2' } } },
   });
   return (await post('/v1/auth/login', undefined, { email: 'mod2@example.com', password: 'mod-password-1' })).body.token as string;
 }

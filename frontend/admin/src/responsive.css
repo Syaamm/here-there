@@ -426,12 +426,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (min-width: 1101px) {
   .page-body:has(> .split) > .toolbar.filterbar { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.1fr); gap: var(--gap); align-items: center; }
   .page-body:has(> .split) > .toolbar.filterbar > .fb-search { flex: none; min-width: 0; }
-  .page-body:has(> .split) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-start; min-width: 0; }
+  .page-body:has(> .split) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-end; min-width: 0; }
 }
 @media (min-width: 1001px) and (max-width: 1100px) {
   .page-body:has(> .split) > .toolbar.filterbar { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.2fr); gap: var(--gap); align-items: center; }
   .page-body:has(> .split) > .toolbar.filterbar > .fb-search { flex: none; min-width: 0; }
-  .page-body:has(> .split) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-start; min-width: 0; }
+  .page-body:has(> .split) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-end; min-width: 0; }
 }
 
 /* Reports and the other filter rows: the filters stay in one line (tabs, then the dropdowns side by side: "Both", then "All types" to its right);

@@ -5902,7 +5902,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ role, permissions }. permissions: the parts of the console this account may use (reports, verification, users, content; all of them for an admin). Every account works for the whole service."
+            "description": "{ role, permissions }. permissions: the parts of the console this account may use (reports, verification, users, content) and the single actions it may do (resolve_reports, decide_appeals, hide_messages, warn_users, suspend_users, decide_verification, decide_attendance, remove_content, require_reverification); all of them for an admin. Every account works for the whole service."
           },
           "401": {
             "description": "Not signed in. Codes: `INVALID_TOKEN`, `UNAUTHENTICATED`",
@@ -6024,7 +6024,16 @@
                         "reports",
                         "verification",
                         "users",
-                        "content"
+                        "content",
+                        "resolve_reports",
+                        "decide_appeals",
+                        "hide_messages",
+                        "warn_users",
+                        "suspend_users",
+                        "decide_verification",
+                        "decide_attendance",
+                        "remove_content",
+                        "require_reverification"
                       ]
                     }
                   },
@@ -6212,7 +6221,16 @@
                         "reports",
                         "verification",
                         "users",
-                        "content"
+                        "content",
+                        "resolve_reports",
+                        "decide_appeals",
+                        "hide_messages",
+                        "warn_users",
+                        "suspend_users",
+                        "decide_verification",
+                        "decide_attendance",
+                        "remove_content",
+                        "require_reverification"
                       ]
                     }
                   },
@@ -7017,8 +7035,9 @@
         ],
         "summary": "Require a new identity check (security or fraud)",
         "operationId": "Admin_requireReverification",
-        "description": "Staff only. Roles: admin.",
+        "description": "Staff only. Roles: staff, admin.",
         "x-staff-roles": [
+          "staff",
           "admin"
         ],
         "parameters": [
@@ -7368,7 +7387,16 @@
                         "reports",
                         "verification",
                         "users",
-                        "content"
+                        "content",
+                        "resolve_reports",
+                        "decide_appeals",
+                        "hide_messages",
+                        "warn_users",
+                        "suspend_users",
+                        "decide_verification",
+                        "decide_attendance",
+                        "remove_content",
+                        "require_reverification"
                       ]
                     }
                   }
@@ -10715,7 +10743,7 @@
         },
         "responses": {
           "200": {
-            "description": "{ ok: true }. Open plans are cancelled or left first; messages that a report points at are kept for safety review."
+            "description": "{ ok: true }. Open plans are cancelled or left first, then the account and all of their data are erased for good: profile and photos, messages, plans they host, reports sent by or about them, appeals, warnings and attendance notes. Only the audit log and the banned-identity list keep an id."
           },
           "400": {
             "description": "The request is not acceptable. Codes: `VALIDATION_FAILED`",

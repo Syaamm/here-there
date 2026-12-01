@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { STAFF_PERMISSIONS } from './constants';
+import { STAFF_ACTIONS, STAFF_PERMISSIONS } from './constants';
 import { log } from './observability';
 import { hashPassword } from './password';
 import { PrismaService } from './prisma.service';
@@ -28,10 +28,25 @@ export class RoleMigration implements OnModuleInit {
       const staleChecks = await this.prisma.verificationCheck.deleteMany({ where: { eligibility: 'pending', user: { state: 'deleted' } } });
       const staleAppeals = await this.prisma.appeal.deleteMany({ where: { state: 'open', user: { state: 'deleted' } } });
       if (staleChecks.count || staleAppeals.count) log('info', 'stale items of deleted accounts cleared', { verifications: staleChecks.count, appeals: staleAppeals.count });
+      await this.grantActions();
       if (process.env.NODE_ENV !== 'production') await this.demoStaff();
     } catch (e) {
       log('warn', 'staff role update failed', { error: (e as Error).message });
     }
+  }
+
+  /**
+   * Once: the single actions became switches of their own. Staff made before that keep what they could do (every action except asking for a new
+   * identity check, which was for admins only). After this, an admin's switches are never touched again.
+   */
+  private async grantActions() {
+    const MARK = 'system.staff_actions_granted';
+    if (await this.prisma.auditEvent.findFirst({ where: { action: MARK }, select: { id: true } })) return;
+    const grant = STAFF_ACTIONS.filter((a) => a !== 'require_reverification');
+    const staff = await this.prisma.user.findMany({ where: { role: 'staff', state: { not: 'deleted' } }, select: { id: true, staffPermissions: true } });
+    for (const s of staff) await this.prisma.user.update({ where: { id: s.id }, data: { staffPermissions: [...new Set([...s.staffPermissions, ...grant])] } });
+    await this.prisma.auditEvent.create({ data: { action: MARK, objectType: 'system', objectId: 'staff', metadata: JSON.stringify({ staff: staff.length }) } });
+    log('info', 'staff actions granted', { staff: staff.length });
   }
 
   private async demoStaff() {

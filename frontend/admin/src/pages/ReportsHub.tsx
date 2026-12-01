@@ -30,13 +30,15 @@ export function ReportsHub({ tab, me, openUser, focusId, onClearFocus }: { tab: 
       {showBar && (
         <FilterBar
           search={
-            <Search
-              label={tab === 'appeals' ? 'Search appeals by person' : 'Search reports by person'}
-              onEnter={() => setTerm(q.trim())}
-              placeholder="Search by name or email"
-              value={q}
-              onChange={setQ}
-            />
+            <div style={{ maxWidth: 360 }}>
+              <Search
+                label={tab === 'appeals' ? 'Search appeals by person' : 'Search reports by person'}
+                onEnter={() => setTerm(q.trim())}
+                placeholder="Search by name or email"
+                value={q}
+                onChange={setQ}
+              />
+            </div>
           }
         >
           <div ref={setSlot} style={{ display: 'contents' }} />

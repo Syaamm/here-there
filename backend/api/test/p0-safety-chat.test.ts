@@ -154,7 +154,7 @@ describe('safety: blocks in group chats, message actions, warnings, urgent repor
     const s = await signup(name);
     await prisma.region.upsert({ where: { key: 'global' }, update: {}, create: { key: 'global', name: 'Whole service', kind: 'global' } });
     await prisma.region.upsert({ where: { key: 'milan' }, update: {}, create: { key: 'milan', name: 'Milan', kind: 'city', parentKey: 'global', cityKey: 'milan' } });
-    await prisma.user.update({ where: { id: s.id }, data: role === 'admin' ? { role } : { role, adminRegionKey: 'milan', staffPermissions: ['reports', 'verification', 'users', 'content'] } });
+    await prisma.user.update({ where: { id: s.id }, data: role === 'admin' ? { role } : { role, adminRegionKey: 'milan', staffPermissions: ['reports', 'verification', 'users', 'content', 'resolve_reports', 'decide_appeals', 'hide_messages', 'warn_users', 'suspend_users', 'decide_verification', 'decide_attendance', 'remove_content', 'require_reverification'] } });
     return s;
   };
   const notified = async (u: { token: string }, type: string) => (await get('/v1/notifications', u.token)).body.items.filter((n: { type: string }) => n.type === type);
@@ -385,8 +385,9 @@ describe('safety: blocks in group chats, message actions, warnings, urgent repor
     assert.equal((await post(`/v1/admin/appeals/${a3.body.id}/decision`, mod.token, { decision: 'uphold', note: 'x second look' })).status, 403, 'the staff member who decided cannot review it: an admin does');
     assert.equal((await post(`/v1/admin/appeals/${a3.body.id}/decision`, mod2.token, { decision: 'uphold', note: 'Reopened for a fresh review.' })).body.state, 'upheld');
     const back = await prisma.report.findUnique({ where: { id: rep2 } });
-    assert.deepEqual([back.status, back.assignedTo, !!back.reopenedAt], ['open', null, true]);
+    assert.deepEqual([back.status, !!back.voidedAt], ['resolved', true], 'an accepted review voids the report: it stays under action taken, marked voided');
+    assert.equal((await get('/v1/me/reports-about-me', bad.token)).body.items.length, 0, 'and it is no longer shown as a decision about them');
     limiter.reset(); // five appeals a day is enough for this one test person
-    assert.equal((await post('/v1/me/appeals', bad.token, { kind: 'report', targetId: rep2, message: 'And again please, once more.' })).body.code, 'NOTHING_TO_APPEAL', 'it is back in the queue, so there is nothing more to appeal');
+    assert.equal((await post('/v1/me/appeals', bad.token, { kind: 'report', targetId: rep2, message: 'And again please, once more.' })).body.code, 'NOTHING_TO_APPEAL', 'a voided report cannot be appealed again');
   });
 });
