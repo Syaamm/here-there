@@ -76,7 +76,7 @@ function OneLimit({ title, text, label, which, current, choices, show, editable,
               setHint(digits.length !== e.target.value.length ? 'Digits only: no minus sign, letters or spaces.' : digits.length > 3 ? 'At most 3 digits.' : null);
               setDraft(digits.slice(0, 3));
             }} onKeyDown={(e) => e.key === 'Enter' && dirty && !bad && save()} style={{ width: 72 }} />
-            <span className="muted small">{unit ?? ''}</span>
+            <span className="muted small">{unit === 'months' && Number(value) === 1 ? 'month' : (unit ?? '')}</span>
           </span>
         ) : editable ? (
           <Select compact aria-label={label} value={value} onChange={setDraft} disabled={act.busy}>

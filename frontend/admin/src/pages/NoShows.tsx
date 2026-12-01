@@ -54,7 +54,10 @@ export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: str
   const { data, error, loading, reload } = useLoad(() => get<{ items: Note[]; page?: number; pages?: number; total?: number }>(`/v1/admin/no-shows?limit=20&page=${pageNo}&state=${view}${kindQs}${term ? `&q=${encodeURIComponent(term)}` : ''}`), [view, pageNo, term, kind], 10000);
   // older records come a page at a time ("Load more"), not only the first 50
   const act = useAction(() => reload());
+  // staff with the Content permission see this page and may confirm or remove a record, like an admin; the host reports (and deciding them) need Reports.
   const mod = can.moderate(me.role);
+  const canHosts = me.role === 'admin' || !!me.permissions?.includes('reports');
+  const modHosts = can.moderate(me.role) && canHosts;
   const items = data?.items ?? [];
 
   // guests who say the host did not come: an ordinary report on the server, answered here instead of under Reports
@@ -62,7 +65,7 @@ export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: str
   useEffect(() => setHostPage(1), [view, term, kind]);
   // the same four tabs for the host reports: waiting, with an open request for a review, confirmed (action taken), removed (no action needed)
   const hostStatus = { marked: 'waiting', disputed: 'disputed', upheld: 'resolved', overturned: 'dismissed' }[view];
-  const hostLoad = useLoad(() => get<{ items: HostReport[]; page?: number; pages?: number; total?: number }>(`/v1/admin/reports?status=waiting&category=host_no_show&limit=20&page=${hostPage}`.replace('status=waiting', `status=${hostStatus}`) + (term ? `&q=${encodeURIComponent(term)}` : '') + kindQs), [hostPage, hostStatus, term, kind], 8000);
+  const hostLoad = useLoad(() => !canHosts ? Promise.resolve({ items: [] as HostReport[], total: 0 } as { items: HostReport[]; page?: number; pages?: number; total?: number }) : get<{ items: HostReport[]; page?: number; pages?: number; total?: number }>(`/v1/admin/reports?status=waiting&category=host_no_show&limit=20&page=${hostPage}`.replace('status=waiting', `status=${hostStatus}`) + (term ? `&q=${encodeURIComponent(term)}` : '') + kindQs), [hostPage, hostStatus, term, kind], 8000);
   const hostReports = hostLoad.data?.items ?? [];
   const decideHost = async (h: HostReport, status: 'resolved' | 'dismissed') => {
     const note = await askText(status === 'resolved' ? 'Confirm: the host did not come' : 'The host was there', { label: 'Reason (they will be told)', confirm: status === 'resolved' ? 'Confirm' : 'Close' });
@@ -127,7 +130,7 @@ export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: str
       <ErrorBanner message={error ?? act.error} />
       {loading && !data && <Loading rows={5} />}
       <div className="ns-switch">
-        <Segmented label="Which list" value={pane} onChange={setPane} options={[{ id: 'people', label: `People (${items.length})` }, { id: 'hosts', label: `Hosts (${hostLoad.data?.total ?? hostReports.length})` }]} />
+        <Segmented label="Which list" value={pane} onChange={setPane} options={[{ id: 'people', label: `People (${data?.total ?? items.length})` }, { id: 'hosts', label: `Hosts (${hostLoad.data?.total ?? hostReports.length})` }]} />
       </div>
       <div className="ns-cols" data-pane={pane}>
       <section className="ns-scroll ns-box ns-hosts-box" aria-label="The host did not come">
@@ -138,7 +141,8 @@ export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: str
           </header>
           <ErrorBanner message={hostLoad.error} />
           {hostLoad.loading && !hostLoad.data && <Loading rows={2} />}
-          {hostLoad.data && hostReports.length === 0 && <Empty>{term ? `No records match “${term}”.` : { disputed: 'Nobody has disagreed.', marked: 'Nobody has said a host did not come.', upheld: 'Nothing confirmed yet.', overturned: 'Nothing removed yet.' }[view]}</Empty>}
+          {!canHosts && <Empty>Reports about hosts need the Reports permission. Ask an admin if you should see them.</Empty>}
+          {canHosts && hostLoad.data && hostReports.length === 0 && <Empty>{term ? `No records match “${term}”.` : { disputed: 'Nobody has disagreed.', marked: 'Nobody has said a host did not come.', upheld: 'Nothing confirmed yet.', overturned: 'Nothing removed yet.' }[view]}</Empty>}
           {hostGroups.map((g) => (
             <article key={g.key} className="ns-card">
               <header className="ns-date">
@@ -186,7 +190,7 @@ export function NoShowsPage({ me, openUser }: { me: Session; openUser?: (id: str
                           Our decision{h.assignedName ? ` (${h.assignedName})` : ''}: {h.resolution ? cap(h.resolution) : view === 'upheld' ? 'Action taken' : 'No action needed'}
                         </p>
                       )}
-                      {mod && view === 'marked' && (
+                      {modHosts && view === 'marked' && (
                         <div className="ns-actions">
                           <button className="ns-uphold" disabled={act.busy} onClick={() => decideHost(h, 'resolved')}>
                             Confirm: did not come

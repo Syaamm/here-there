@@ -384,13 +384,14 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
       this.prisma.report.count({ where: { reporterId: r.reporterId, status: 'dismissed' } }),
       this.prisma.auditEvent.findMany({ where: { objectType: 'report', objectId: id }, orderBy: { createdAt: 'asc' }, take: 50 }),
     ]);
-    const actors = await this.prisma.profile.findMany({ where: { userId: { in: [...new Set(events.map((e) => e.actorId).filter((x): x is string => !!x))] } }, select: { userId: true, displayName: true } });
+    const actors = await this.prisma.profile.findMany({ where: { userId: { in: [...new Set(events.map((e) => e.actorId).filter((x): x is string => !!x))] } }, select: { userId: true, displayName: true, user: { select: { role: true } } } });
     const who = new Map(actors.map((a) => [a.userId, a.displayName]));
+    const roleOf = new Map(actors.map((a) => [a.userId, a.user.role]));
     return {
       id,
       target,
       reporter: { filed, actionTaken, noAction },
-      events: events.map((e) => ({ at: e.createdAt, action: e.action, by: e.actorId ? (who.get(e.actorId) ?? 'A staff member') : 'The system' })),
+      events: events.map((e) => ({ at: e.createdAt, action: e.action, by: e.actorId ? (who.get(e.actorId) ?? (roleOf.get(e.actorId) === 'admin' ? 'An admin' : 'A staff member')) : 'The system' })),
     };
   }
 

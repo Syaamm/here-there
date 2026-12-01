@@ -702,11 +702,11 @@ pre.json { margin: 0; padding: 12px 16px; background: var(--surface-2); border: 
 /* ------------------------------------------------------------ polish: scrolling, charts, tiles (same colours and layout as above) */
 /* split views (Users, Reports, Verification): the list and the detail each scroll on their own, smoothly, with soft edges */
 .split-list, .split-detail { display: flex; flex-direction: column; min-height: 0; }
-.list-scroll, .detail-scroll { overscroll-behavior: contain; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.list-scroll, .detail-scroll { overscroll-behavior: contain; scroll-behavior: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .list-scroll::-webkit-scrollbar, .detail-scroll::-webkit-scrollbar, .table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
 .list-scroll::-webkit-scrollbar-thumb, .detail-scroll::-webkit-scrollbar-thumb, .table-scroll::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 999px; border: 2px solid var(--surface); }
 .list-scroll::-webkit-scrollbar-track, .detail-scroll::-webkit-scrollbar-track, .table-scroll::-webkit-scrollbar-track { background: transparent; }
-.split-list > .list-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 18px), transparent 100%); }
+/* (a soft-edge mask on .split-list > .list-scroll was removed: it made the browser repaint the whole list on every scroll step, which jerked) */
 .split-list > .list-scroll > .items { padding-bottom: 24px; }
 .split-tools { flex: none; position: relative; z-index: 1; padding-bottom: 12px; }
 .split-list > .table-foot { flex: none; }
@@ -937,6 +937,15 @@ input[type='search']::-webkit-search-cancel-button { display: none !important; }
 .toolbar.filterbar .seg-pill { border-radius: 6px; }
 .toolbar.filterbar .select { width: auto; min-width: 160px; }
 .toolbar.filterbar .btn { min-height: 44px; }
+/* a row of filter buttons never pushes past the page (Attendance has two): it takes the full width on a narrow screen and scrolls inside itself if it still does not fit */
+.filterbar .fb-filters { max-width: 100%; }
+.filterbar .segmented { max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.filterbar .segmented::-webkit-scrollbar { display: none; }
+.filterbar .seg { flex: 1 0 auto; justify-content: center; white-space: nowrap; } /* grow to share the bar when it is wider than its buttons (a phone), never shrink */
+@media (max-width: 720px) {
+  .filterbar .fb-filters { margin-left: 0; width: 100%; }
+  .filterbar .fb-filters .segmented { flex: 1 1 100%; }
+}
 @media (max-width: 700px) {
   .filterbar .fb-search { flex: 1 1 100%; max-width: none; }
   .filterbar .fb-filters { width: 100%; margin-left: 0; }

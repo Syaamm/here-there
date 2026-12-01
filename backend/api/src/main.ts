@@ -37,7 +37,11 @@ export async function createApp() {
   // one error shape everywhere: { statusCode, code, message, details? }
   app.useGlobalFilters(new ApiExceptionFilter());
   // ETag is readable by the browser app, so it can ask "has this changed?" and get a bodyless 304 when it has not
-  app.enableCors({ origin: (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:8082').split(','), exposedHeaders: ['ETag'] });
+  // Browser pages allowed to call the API: the local dev addresses (or CORS_ORIGINS when set) and the app's web version hosted on Expo
+  // (https://<project>.on.expo.app). Without the Expo one the browser blocks every answer, which showed as "City search is not available".
+  const corsList = (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:8082').split(',');
+  const EXPO_WEB = /^https:\/\/[a-z0-9-]+\.on\.expo\.app$/;
+  app.enableCors({ origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, !origin || corsList.includes(origin) || EXPO_WEB.test(origin)), exposedHeaders: ['ETag'] });
   // A browser adds "Cache-Control: no-cache" to any request that carries If-None-Match, and Express then never answers 304.
   // Every answer here is per person and always revalidated, so the app's "has this changed?" question must be honoured.
   app.use((req: { method: string; headers: Record<string, unknown> }, _res: unknown, next: () => void) => {

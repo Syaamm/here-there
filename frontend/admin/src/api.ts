@@ -9,7 +9,7 @@ export const PERMISSIONS: { id: Permission; label: string }[] = [
   { id: 'reports', label: 'Reports' },
   { id: 'verification', label: 'Verification' },
   { id: 'users', label: 'Users' },
-  { id: 'content', label: 'Content' },
+  { id: 'content', label: 'Content and attendance' },
 ];
 export type Session = { token: string; refreshToken?: string; email: string; role: Role; name: string; permissions?: Permission[] };
 

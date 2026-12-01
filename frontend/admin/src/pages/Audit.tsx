@@ -96,7 +96,8 @@ export function say(e: E, names: Record<string, string>): Said {
 
   switch (e.action) {
     // sign-ins and security
-    case 'session.login': return byWho(['signed in']);
+    case 'session.login': return byWho([m?.twoStep ? 'signed in with a two-step code' : 'signed in']);
+    case 'login.failed': return s(self || !e.actorId ? obj : who, ' entered a wrong password');
     case 'session.logout': return byWho(['signed out']);
     case 'session.logout_all': return byWho(['signed out on every device']);
     case 'login.lockout': return s(self || !e.actorId ? obj : who, ' was locked out after too many wrong passwords');

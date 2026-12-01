@@ -109,7 +109,7 @@ export class AdminController {
   ) {}
 
   // ------------------------------------------------------------ overview
-  @Staff('admin')
+  @Staff(...ALL)
   @Get('overview')
   async overview(@CurrentUser() actor: User, @Query('from') fromRaw?: string, @Query('to') toRaw?: string, @Query('tz') tzRaw?: string) {
     // a range of whole calendar days in the viewer's time zone ("tz"; UTC when none is sent) (default: the last 30, today included, at most five years) and the same length just before it
@@ -146,7 +146,8 @@ export class AdminController {
     const categories = [...catCount].map(([category, n]) => ({ category, _count: { _all: n } }));
     // the Verification card: the same three groups as the Verification page's tabs
     const [pendingVerifications, verifiedChecks, rejectedChecks, unverifiedPeople, activeActivities, activeTrips] = await Promise.all([
-      this.prisma.verificationCheck.count({ where: checkWhere({ eligibility: 'pending' }) }),
+      // the same people as the sidebar badge and the Waiting tab: checks of accounts that still exist
+      this.prisma.verificationCheck.count({ where: checkWhere({ eligibility: 'pending', user: { state: { not: 'deleted' } } }) }),
       // people, by where their identity stands now: exactly what the Verification page's Verified / Not verified / Rejected tabs list
       this.prisma.user.count({ where: { AND: [members, { eligibility: 'verified' }] } }),
       this.prisma.user.count({ where: { AND: [members, { eligibility: 'rejected' }] } }),
@@ -155,7 +156,7 @@ export class AdminController {
       this.prisma.trip.count({ where: tripWhere({ status: { in: ['published', 'full', 'planning', 'confirmed'] }, dateEnd: { gt: now } }) }),
     ]);
     const openReports = count('open') + count('in_review');
-    const users = await this.prisma.user.count();
+    const users = await this.prisma.user.count({ where: members }); // the same people the Users page lists (no staff, demo guests or deleted accounts)
     const created = { createdAt: true } as const;
     const [memberRows, activityRows, tripRows, prevMembers, prevActivities, prevTrips, memberCount, verifiedMembers, decided] = await Promise.all([
       this.prisma.user.findMany({ where: { AND: [members, { createdAt: { gte: fromAt, lt: untilAt } }] }, select: created }),
@@ -323,7 +324,10 @@ export class AdminController {
     }));
     // never the password hash, and the mobile number is masked even for staff
     const { passwordHash: _omit, phoneNumber, phoneHash: _hash, mfaSecret: _mfa, ...safe } = u;
-    return { ...safe, phone: phoneNumber ? maskPhone(decryptField(phoneNumber)) : null, stats: { reportsAgainst: reportsTotal, hosted, joined }, history, reports: reportList };
+    // who did each thing, by role, so the panel says "An admin" or "A staff member" correctly
+    const actorRoles = new Map((await this.prisma.user.findMany({ where: { id: { in: [...new Set(history.map((h) => h.actorId).filter((x): x is string => !!x))] } }, select: { id: true, role: true } })).map((a) => [a.id, a.role]));
+    const historyWithRole = history.map((h) => ({ ...h, actorRole: h.actorId ? (actorRoles.get(h.actorId) ?? null) : null }));
+    return { ...safe, phone: phoneNumber ? maskPhone(decryptField(phoneNumber)) : null, stats: { reportsAgainst: reportsTotal, hosted, joined }, history: historyWithRole, reports: reportList };
   }
 
   @Staff(...MOD)
@@ -499,7 +503,7 @@ export class AdminController {
         for (const c of checks) if (!latest.has(c.userId)) latest.set(c.userId, c);
         return { page, pages, total, pageSize, nextCursor: null, items: users.map((u) => ({ id: u.id, provider: null, method: latest.get(u.id)?.method ?? null, providerRef: latest.get(u.id)?.providerRef ?? null, eligibility: u.eligibility, createdAt: u.createdAt, user: { id: u.id, email: u.email, displayName: u.profile?.displayName, homeCity: u.profile?.homeCity } })) };
       }
-      const where: Prisma.VerificationCheckWhereInput = { AND: [{ eligibility: status }, ...(person ? [{ user: person }] : [])] };
+      const where: Prisma.VerificationCheckWhereInput = { AND: [{ eligibility: status }, { user: { state: { not: 'deleted' } } }, ...(person ? [{ user: person }] : [])] };
       const total = await this.prisma.verificationCheck.count({ where });
       const pages = Math.max(1, Math.ceil(total / pageSize));
       const page = Math.min(pages, Math.max(1, Math.floor(Number(pageRaw)) || 1));
@@ -507,7 +511,7 @@ export class AdminController {
       return { page, pages, total, pageSize, nextCursor: null, items: rows.map((c) => ({ id: c.id, provider: c.provider, method: c.method, providerRef: c.providerRef, eligibility: c.eligibility, createdAt: c.createdAt, user: { id: c.user.id, email: c.user.email, displayName: c.user.profile?.displayName, homeCity: c.user.profile?.homeCity } })) };
     }
     const all = await this.prisma.verificationCheck.findMany({
-      where: { AND: [{ eligibility: status }, afterKeyset(decodeKeyset(cursor))] },
+      where: { AND: [{ eligibility: status }, { user: { state: { not: 'deleted' } } }, afterKeyset(decodeKeyset(cursor))] },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: size + 1,
       include: { user: { select: { id: true, email: true, profile: { select: { displayName: true, homeCity: true } } } } },

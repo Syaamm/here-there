@@ -54,7 +54,7 @@ const detailText = (meta: string | null) => {
   try {
     const m = JSON.parse(meta) as Record<string, unknown>;
     const text = [m.reason, m.note, m.resolution].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
-    const extra = typeof m.days === 'number' ? `${m.days} days` : typeof m.role === 'string' ? 'now ' + roleLabel(m.role) : null;
+    const extra = typeof m.days === 'number' ? `${m.days} ${m.days === 1 ? 'day' : 'days'}` : typeof m.role === 'string' ? 'now ' + roleLabel(m.role) : null;
     return [cap(text), extra].filter(Boolean).join(' · ') || null;
   } catch {
     return null;
@@ -393,7 +393,7 @@ function HistoryList({ items, personId, personName }: { items: U_History[]; pers
       meta = null;
     }
     const mine = !h.actorId || h.actorId === personId;
-    const e: E = { id: h.id, actorId: h.actorId ?? null, actorName: h.actorId ? (mine ? personName : 'A staff member') : null, objectName: personName, action: h.action, objectType: 'user', objectId: personId, metadata: meta, createdAt: h.createdAt };
+    const e: E = { id: h.id, actorId: h.actorId ?? null, actorName: h.actorId ? (mine ? personName : h.actorRole === 'admin' ? 'An admin' : 'A staff member') : null, objectName: personName, action: h.action, objectType: 'user', objectId: personId, metadata: meta, createdAt: h.createdAt };
     return { said: say(e, { [personId]: personName }), status: actionLabel(h.action) };
   };
   return (
@@ -432,4 +432,4 @@ function HistoryList({ items, personId, personName }: { items: U_History[]; pers
     </>
   );
 }
-type U_History = { id: string; actorId?: string | null; action: string; createdAt: string; metadata: string | null };
+type U_History = { id: string; actorId?: string | null; actorRole?: string | null; action: string; createdAt: string; metadata: string | null };

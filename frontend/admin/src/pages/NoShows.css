@@ -2,8 +2,8 @@
 
 .ns-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .page-body.fill > .ns-grid { flex: 1 1 0; min-height: 0; }
-.ns-scroll, .ns-hosts { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
-.ns-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #ece8df; position: sticky; top: 0; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(6px); z-index: 2; }
+.ns-scroll, .ns-hosts { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; scroll-behavior: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.ns-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #ece8df; position: sticky; top: 0; background: var(--surface); z-index: 2; }
 .ns-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.01em; }
 .ns-head > span { font-size: var(--fs-sm); font-weight: 700; color: var(--text-2); background: #ece7dc; padding: 4px 12px; border-radius: 999px; }
 .ns-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); width: auto; }
@@ -146,4 +146,14 @@
   .ns-cols > .ns-grid, .ns-cols > .ns-hosts-box { flex: 1 1 auto; height: auto; max-height: none; min-height: 440px; }
   .ns-cols > .ns-grid { display: flex; flex-direction: column; }
   .ns-cols > .ns-grid > .ns-scroll.ns-box { flex: 1 1 auto; height: auto; max-height: none; min-height: 0; }
+}
+
+/* Desktop: the two cards fill the space under the filters, all the way down, like the Reports page (they had a fixed height, which left an empty band
+   under them on a tall window). Each card keeps its own scroll and its footer sits at the bottom; on a very short window the page scrolls instead. */
+@media (min-width: 1101px) {
+  .page-body.fill:has(> .ns-cols) { overflow-y: auto; }
+  .page-body.fill > .ns-cols { flex: 1 1 auto; min-height: 340px; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  .ns-cols > .ns-grid { display: flex; flex-direction: column; min-height: 0; }
+  .ns-cols > .ns-grid > .ns-scroll.ns-box { flex: 1 1 auto; height: auto; max-height: none; min-height: 0; }
+  .ns-cols > .ns-hosts-box { height: auto; min-height: 0; }
 }

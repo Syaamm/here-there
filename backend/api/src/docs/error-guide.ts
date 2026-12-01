@@ -76,6 +76,7 @@ export const ERROR_GUIDE: Record<string, [string, string]> = {
   ACTIVITY_FULL: ['No seats left (the person may be put on the waiting list instead).', 'Show "full" or the waiting-list option.'],
   ALREADY_APPLIED: ['The person already has an application for this trip; the message names its state.', 'Show the existing application.'],
   ALREADY_REQUESTED: ['The person already has a request for this activity; the message names its state.', 'Show the existing request.'],
+  ACCOUNT_DELETED: ['The person deleted their account, so their identity check or appeal can no longer be decided (it has been taken off the lists).', 'Refresh the list.'],
   ALREADY_DECIDED: ['This verification check was already decided.', 'Refresh the case.'],
   REPORT_ALREADY_DECIDED: ['Someone else resolved or dismissed this report a moment earlier; the message says who.', 'Show the message and refresh the report.'],
   ALREADY_VERIFIED: ['The person is already verified; use "require re-verification" instead.', 'Refresh the case.'],

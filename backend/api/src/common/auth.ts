@@ -38,8 +38,11 @@ export const tokenRevoked = (t: { pv?: number; rv?: number }, u: Versions) => {
   return (t.pv ?? 0) !== now.pv || (t.rv ?? 0) !== now.rv;
 };
 
-/** Staff must use two-step sign-in in production; in development it is optional so the demo accounts keep working. */
-export const staffMfaRequired = () => process.env.STAFF_MFA_REQUIRED === 'true' || (process.env.NODE_ENV === 'production' && process.env.STAFF_MFA_REQUIRED !== 'false');
+/**
+ * Two-step sign-in is optional for staff: they can turn it on from Settings, but nobody is made to set it up. It is required only where the
+ * owner switches that on with STAFF_MFA_REQUIRED=true (then staff cannot use the console until it is on, and cannot turn it off).
+ */
+export const staffMfaRequired = () => process.env.STAFF_MFA_REQUIRED === 'true';
 
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 /** Restrict a route to staff roles (admin console). */

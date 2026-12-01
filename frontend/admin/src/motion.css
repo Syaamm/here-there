@@ -136,3 +136,31 @@
 .side .nav { overflow: visible !important; }
 .shell.collapsed .side .nav:hover > .icon, .shell.collapsed .side .nav:focus-visible > .icon { transform: none; }
 .shell.collapsed .side .nav .badge { z-index: 2; }
+
+/* Smoother page change (owner, 2026-12-01: it happened too fast and was hard on the eye). A fade-through: the old page eases out first, then the new
+   one fades in while it rises a little, slower and softer than before. The two never show through each other, so there is no ghosting, and the
+   sidebar still stays put. To change the pace, edit the two times below (out, then in); the delay should be about the length of "out". */
+@media (prefers-reduced-motion: no-preference) {
+  :root { --mo-page-out: 0.1s; --mo-page-in: 0.26s; --mo-page-ease: cubic-bezier(0.25, 0.8, 0.25, 1); }
+  ::view-transition-old(console-page) { animation: mo-vt-out var(--mo-page-out) ease-in both; }
+  ::view-transition-new(console-page) { animation: mo-vt-in var(--mo-page-in) var(--mo-page-ease) var(--mo-page-out) both; }
+  ::view-transition-group(console-page) { animation-duration: calc(var(--mo-page-out) + var(--mo-page-in)); }
+  @keyframes mo-vt-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes mo-vt-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+}
+
+/* Clicks go through the page-change animation. While it runs, the browser lays a picture of the page over the whole window and that picture takes
+   every click, so the sidebar could not be used until the new page had finished arriving. The pictures now ignore the pointer, so a click on the
+   real sidebar underneath works at once (and simply starts the next page change). */
+:root::view-transition,
+:root::view-transition-group(*),
+:root::view-transition-image-pair(*),
+:root::view-transition-old(*),
+:root::view-transition-new(*) { pointer-events: none; }
+
+/* The page change, as plain CSS on the page itself (not a browser view transition, which blocked the sidebar while it ran). The new page rises a
+   little and fades in from a soft start (never fully blank, so nothing flashes). The sidebar is never covered, so it can be clicked at any moment. */
+@media (prefers-reduced-motion: no-preference) {
+  .main > .page { animation: mo-page-soft var(--mo-page-in, 0.26s) var(--mo-page-ease, cubic-bezier(0.25, 0.8, 0.25, 1)) backwards; } /* backwards, never both: once finished, nothing may keep the page on its own animated layer (text on such a layer shimmers while it scrolls) */
+  @keyframes mo-page-soft { from { opacity: 0.4; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}

@@ -57,6 +57,10 @@ export function Text(props: TextProps) {
   );
 }
 
+/** In a browser a focused field gets the browser's own black rectangle, which sits inside the field's rounded border and looks broken (the
+ *  home-city search was one). The fields already show their own focus style, so the browser's outline is switched off. No effect on the phone. */
+const WEB_NO_OUTLINE = (Platform.OS === 'web' ? { outlineStyle: 'none', outlineWidth: 0 } : null) as object | null;
+
 /** What a ref to a TextInput here gives you (focus, blur, clear...). */
 export type InputHandle = { focus: () => void; blur: () => void; clear: () => void; isFocused: () => boolean };
 
@@ -82,7 +86,7 @@ export function TextInput(props: TextInputProps & { ref?: Ref<any> }) {
         setFocused(false);
         props.onBlur?.(e);
       }}
-      style={androidText ? [{ includeFontPadding: false }, withFont(scaleText(props.style, k), false)] : withFont(scaleText(props.style, k), false)}
+      style={[androidText ? [{ includeFontPadding: false }, withFont(scaleText(props.style, k), false)] : withFont(scaleText(props.style, k), false), WEB_NO_OUTLINE]}
     />
   );
 }

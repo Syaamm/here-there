@@ -24,6 +24,10 @@ export class RoleMigration implements OnModuleInit {
       const moved = await this.prisma.user.updateMany({ where: { role: { in: ['support', 'moderator', 'trust_lead'] } }, data: { role: 'staff', staffPermissions: [...STAFF_PERMISSIONS] } });
       const retired = await this.prisma.user.updateMany({ where: { email: { in: OLD_DEMO_STAFF }, state: { not: 'deleted' } }, data: { state: 'deleted' } });
       if (moved.count || retired.count) log('info', 'staff roles updated', { movedToStaff: moved.count, oldDemoRetired: retired.count });
+      // items left waiting by an account that was deleted: nobody can decide them, so they leave Waiting and Appeals
+      const staleChecks = await this.prisma.verificationCheck.deleteMany({ where: { eligibility: 'pending', user: { state: 'deleted' } } });
+      const staleAppeals = await this.prisma.appeal.deleteMany({ where: { state: 'open', user: { state: 'deleted' } } });
+      if (staleChecks.count || staleAppeals.count) log('info', 'stale items of deleted accounts cleared', { verifications: staleChecks.count, appeals: staleAppeals.count });
       if (process.env.NODE_ENV !== 'production') await this.demoStaff();
     } catch (e) {
       log('warn', 'staff role update failed', { error: (e as Error).message });
