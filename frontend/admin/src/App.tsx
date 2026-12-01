@@ -273,6 +273,42 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
     return () => window.removeEventListener('ht-open-appeal', h);
   });
 
+  // "Open the report" on an appeal: that report, in the Reports list
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string }>).detail;
+      setUserId(null);
+      setReportId(null);
+      go('reports', 'reports');
+      // a report with an appeal has been decided: it is under "Action taken", selected there
+      setUrlParam('status', 'resolved');
+      setUrlParam('report', d.id);
+    };
+    window.addEventListener('ht-open-report', h);
+    return () => window.removeEventListener('ht-open-report', h);
+  });
+
+  // "Open activity / trip" on a report: the Content page, on that day and searched for it (or the public page, for an account without Content)
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ type: 'activity' | 'trip'; id: string; title: string; at?: string | null }>).detail;
+      if (!sections.some((s) => s.id === 'content')) {
+        window.open(`/${d.type === 'trip' ? 't' : 'a'}/${d.id}`, '_blank', 'noopener');
+        return;
+      }
+      const at = d.at ? new Date(d.at) : null;
+      const day = at && !isNaN(+at) ? `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}` : null;
+      setReportId(null);
+      setUserId(null);
+      go('content');
+      setUrlParam('kind', d.type === 'trip' ? 'trips' : 'activities');
+      setUrlParam('q', d.title);
+      setUrlParam('day', day);
+    };
+    window.addEventListener('ht-open-content', h);
+    return () => window.removeEventListener('ht-open-content', h);
+  });
+
   if (mfaData?.passwordChangeRequired && !passwordChosen)
     return (
       <>

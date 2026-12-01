@@ -78,7 +78,7 @@
 /* Attendance: the records scroll inside the card; "N records" and the page buttons are a footer pinned to its bottom */
 .ns-scroll.ns-box { display: flex; flex-direction: column; overflow: hidden; }
 .ns-box > .ns-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.ns-box > .table-foot { flex: none; box-sizing: border-box; height: 72px; padding-top: 0; padding-bottom: 0; }
+.ns-box > .table-foot { flex: none; box-sizing: border-box; height: 56px; padding-top: 0; padding-bottom: 0; }
 
 /* "Host did not come": with nothing in it, one quiet line under the heading (no dashed box pressed against the card's edges) */
 .ns-hosts-box > .empty, .ns-hosts-box > .state { border: 0; background: none; border-radius: 0; margin: 0; padding: 0 24px 20px; text-align: left; min-height: 0; color: var(--muted); font-size: var(--fs-md); }

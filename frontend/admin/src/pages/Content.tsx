@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { can, get, post, type Session } from '../api';
 import { DayCard, dayKey, DayLog } from '../DayLog';
 import { DateField, Select } from '../controls';
-import { askText, Chip, Empty, ErrorBanner, Loading, Page, PageBar, FilterBar, RowMenu, Search, Segmented, useAction, useLoad, Icon } from '../ui';
+import { askText, Chip, urlParam, Empty, ErrorBanner, Loading, Page, PageBar, FilterBar, RowMenu, Search, Segmented, useAction, useLoad, Icon } from '../ui';
 
 type A = { createdAt: string; id: string; title: string; status: string; category: string; city: string; venueName: string; startsAt: string; endsAt: string; capacity: number; joinPolicy: string; going: number; waiting: number; host: { id: string; displayName?: string } };
 type T = { createdAt: string; id: string; title: string; status: string; destination: string; originCity: string; travelStyle: string; dateStart: string; dateEnd: string; budgetMin: number; budgetMax: number; budgetCurrency: string; maxCapacity: number; approvalMode: string; members: number; waiting: number; host: { id: string; displayName?: string } };
@@ -15,11 +15,12 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour:
 
 /** Activities and trips by the day they happen: each day shows a few, "Show all" opens the rest. */
 export function ContentPage({ me }: { me: Session }) {
-  const [tab, setTab] = useState<'activities' | 'trips'>('activities');
+  // opened from a report ("Open activity"): that kind, searched by its title, on the day it happens. It is read from the address when the page opens (moving to another page drops it).
+  const [tab, setTab] = useState<'activities' | 'trips'>(() => (urlParam('kind') === 'trips' ? 'trips' : 'activities'));
   const [status, setStatus] = useState('');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(() => urlParam('q') ?? '');
   // the search goes to the server (it covers every page, not only the one on screen), a moment after typing stops
-  const [qNow, setQNow] = useState('');
+  const [qNow, setQNow] = useState(() => (urlParam('q') ?? '').trim());
   useEffect(() => {
     const t = setTimeout(() => setQNow(q.trim()), 300);
     return () => clearTimeout(t);
@@ -28,7 +29,7 @@ export function ContentPage({ me }: { me: Session }) {
   const [month, setMonth] = useState(0);
   const now = new Date();
   // one chosen day (from the calendar) replaces the month; the month arrows put the month back
-  const [day, setDay] = useState('');
+  const [day, setDay] = useState(() => (/^d{4}-d{2}-d{2}$/.test(urlParam('day') ?? '') ? urlParam('day')! : ''));
   const dayStart = day ? new Date(`${day}T00:00:00`) : null;
   // the month in the viewer's own days: the rows are grouped under local days, so a trip on 1 December must not land in November's window
   const from = dayStart ?? new Date(now.getFullYear(), now.getMonth() + month, 1);

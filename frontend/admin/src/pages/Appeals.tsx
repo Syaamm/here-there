@@ -14,6 +14,7 @@ type Appeal = {
   createdAt: string;
   decidedAt: string | null;
   proofs?: string[];
+  reportId?: string | null;
   thread?: { id: string; fromStaff: boolean; body: string; createdAt: string }[];
   user: { id: string; email: string; displayName: string | null; state: string; eligibility: string };
   target: {
@@ -96,10 +97,6 @@ export function AppealsPage({ me, openUser }: { me: Session; openUser?: (id: str
   const decide = async (a: Appeal, decision: 'uphold' | 'reject') => {
     const note = await askText(decision === 'uphold' ? 'Accept appeal' : 'Reject appeal', { label: 'Note (shown to the person)', confirm: decision === 'uphold' ? 'Accept' : 'Reject' });
     if (note) act.run(() => post(`/v1/admin/appeals/${a.id}/decision`, { decision, note }));
-  };
-  const reply = async (a: Appeal) => {
-    const message = await askText(`Reply to ${a.user.displayName ?? a.user.email}`, { label: 'Your message (they will be told)', confirm: 'Send reply' });
-    if (message) act.run(() => post(`/v1/admin/appeals/${a.id}/reply`, { message }));
   };
   const canDecide = (a: Appeal) => (a.kind === 'verification' ? can.trust(me.role) : can.moderate(me.role));
 
@@ -194,23 +191,6 @@ export function AppealsPage({ me, openUser }: { me: Session; openUser?: (id: str
                   </div>
                 )}
 
-                {(selected.thread?.length ?? 0) > 0 && (
-                  <div className="box">
-                    <span className="label">Messages</span>
-                    <ul className="timeline" style={{ marginTop: 8 }}>
-                      {selected.thread!.map((m) => (
-                        <li key={m.id}>
-                          <span className="muted">{fmt(m.createdAt)}</span>
-                          <span>
-                            <b>{m.fromStaff ? 'You' : selected.user.displayName ?? 'They'}:</b> {cap(m.body)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                    <span className="small muted">{selected.thread![selected.thread!.length - 1].fromStaff ? 'Waiting for their answer.' : 'They answered. You can reply again or decide.'}</span>
-                  </div>
-                )}
-
                 {selected.decision && (
                   <div className="box">
                     <span className="label">Our decision</span>
@@ -218,12 +198,26 @@ export function AppealsPage({ me, openUser }: { me: Session; openUser?: (id: str
                   </div>
                 )}
 
+                {selected.reportId && (
+                  <div className="box">
+                    <span className="label">The report</span>
+                    <p className="small">
+                      {selected.state === 'upheld'
+                        ? 'Accepted. Open the report (under Action taken) to void it, so nothing counts against their reliability, or to decide it again.'
+                        : selected.state === 'open'
+                          ? 'If you accept this appeal, you can then open the report to void it or decide it again.'
+                          : 'The decision on the report stands.'}
+                    </p>
+                    <div className="actions-bar" style={{ marginTop: 8 }}>
+                      <button className={selected.state === 'upheld' ? 'btn primary' : 'btn'} onClick={() => window.dispatchEvent(new CustomEvent('ht-open-report', { detail: { id: selected.reportId } }))}>
+                        Open the report
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {selected.state === 'open' && canDecide(selected) && (
-                  <div className="actions-bar detail-foot">
-                    <button className="btn" onClick={() => reply(selected)} disabled={act.busy}>
-                      Reply
-                    </button>
-                    <span style={{ flex: 1 }} />
+                  <div className="detail-foot detail-decide">
                     <button className="btn primary" onClick={() => decide(selected, 'uphold')} disabled={act.busy}>
                       Accept appeal
                     </button>
