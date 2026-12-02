@@ -10743,7 +10743,7 @@
         },
         "responses": {
           "200": {
-            "description": "{ ok: true }. Open plans are cancelled or left first, then the account and all of their data are erased for good: profile and photos, messages, plans they host, reports sent by or about them, appeals, warnings and attendance notes. Only the audit log and the banned-identity list keep an id."
+            "description": "{ ok: true }. Open plans are cancelled or left first; messages that a report points at are kept for safety review."
           },
           "400": {
             "description": "The request is not acceptable. Codes: `VALIDATION_FAILED`",

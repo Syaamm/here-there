@@ -23,6 +23,7 @@ import { TEXT_SIZES, sc, useTextSize, sp, sph } from '@/lib/scale';
 import { BTN } from '@/lib/buttons';
 import { useTheme } from '@/lib/theme';
 import { useReportsBadge } from '@/lib/reportsSeen';
+import { checkStoreUpdate, openStore, type StoreUpdate } from '@/lib/appUpdate';
 
 /** Everything about the app itself, in one place: account, notifications, language, text size, safety and privacy, sign out. */
 export default function Settings() {
@@ -35,8 +36,10 @@ export default function Settings() {
   const { size, setSize } = useTextSize();
   const { lang, setLang } = useLang();
   const { t } = useT();
+  const [storeUpdate, setStoreUpdate] = useState<StoreUpdate | null>(null);
   useEffect(() => {
     void pushState().then(setPush);
+    void checkStoreUpdate().then(setStoreUpdate); // a newer version in the store: a row at the bottom of About
   }, []);
 
   const v = me?.eligibility;
@@ -147,7 +150,8 @@ export default function Settings() {
       <RoundCard>
         <AccountRow icon="document-text-outline" title={t('Terms and conditions')} onPress={() => openLegal('terms-and-conditions')} />
         <AccountRow icon="shield-checkmark-outline" title={t('Privacy policy')} onPress={() => openLegal('privacy-policy')} />
-        <AccountRow icon="information-circle-outline" title="Lamis" subtitle={t('Version {v}', { v: Constants.expoConfig?.version ?? '0.1.0' })} last />
+        <AccountRow icon="information-circle-outline" title="Lamis" subtitle={t('Version {v}', { v: Constants.expoConfig?.version ?? '0.1.0' })} last={!storeUpdate} />
+        {storeUpdate ? <AccountRow icon="download-outline" title={t('Update available')} subtitle={t('Version {v} is ready. Tap to open the store.', { v: storeUpdate.latest })} dot onPress={() => openStore(storeUpdate.url)} last /> : null}
       </RoundCard>
 
       {/* a white button with the sign-out icon and the words in red; a guest sees Sign up instead (there is nothing to sign out of) */}

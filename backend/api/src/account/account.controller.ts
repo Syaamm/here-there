@@ -1,5 +1,4 @@
 import { Body, Controller, Get, Injectable, Post, Query, Req, Res } from '@nestjs/common';
-import { eraseUser } from './erase-user';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { authSecret } from '../common/secret';
 import type { Request, Response } from 'express';
@@ -222,13 +221,57 @@ export class AccountService {
     // 2. Any identity check still open at the provider is erased there too.
     await this.verification.eraseProviderSessions(id).catch((e) => console.error('Provider erasure failed:', e?.message ?? e));
 
-    // 3. Erase for good: the account and everything of theirs (see erase-user.ts for what goes and what stays)
-    await eraseUser(this.prisma, id);
+    // 3. Erase. Messages that a safety report points at stay, because staff may still need them.
+    const reported = (await this.prisma.report.findMany({ where: { targetType: 'message' }, select: { targetId: true } })).map((r) => r.targetId);
+    await this.prisma.$transaction([
+      this.prisma.notification.deleteMany({ where: { userId: id } }),
+      this.prisma.pushSubscription.deleteMany({ where: { userId: id } }),
+      this.prisma.contactCode.deleteMany({ where: { userId: id } }),
+      this.prisma.favorite.deleteMany({ where: { userId: id } }),
+      this.prisma.tripFavorite.deleteMany({ where: { userId: id } }),
+      this.prisma.follow.deleteMany({ where: { OR: [{ followerId: id }, { followingId: id }] } }),
+      this.prisma.block.deleteMany({ where: { OR: [{ blockerId: id }, { blockedId: id }] } }),
+      this.prisma.profilePhoto.deleteMany({ where: { userId: id } }),
+      this.prisma.tripPollVote.deleteMany({ where: { userId: id } }),
+      this.prisma.mfaRecoveryCode.deleteMany({ where: { userId: id } }),
+      this.prisma.draft.deleteMany({ where: { userId: id } }),
+      this.prisma.userWarning.deleteMany({ where: { userId: id } }),
+      this.prisma.travelMatchPref.deleteMany({ where: { userId: id } }),
+      this.prisma.travelMatchChoice.deleteMany({ where: { OR: [{ fromId: id }, { toId: id }] } }),
+      this.prisma.conversation.updateMany({ where: { scopeType: 'match', endedAt: null, OR: [{ userAId: id }, { userBId: id }] }, data: { endedAt: new Date() } }),
+      this.prisma.tripItem.deleteMany({ where: { createdById: id } }),
+      this.prisma.appeal.deleteMany({ where: { userId: id } }),
+      this.prisma.socialIdentity.deleteMany({ where: { userId: id } }),
+      this.prisma.message.deleteMany({ where: { senderId: id, id: { notIn: reported } } }),
+      this.prisma.verificationCheck.deleteMany({ where: { userId: id } }),
+      this.prisma.profile.updateMany({ where: { userId: id }, data: { displayName: 'Deleted user', homeCity: null, homeCityKey: null, languages: '', interests: '', travelWishlist: '', travelWindow: null, travelCompanions: null, bio: null, photoUrl: null } }),
+      this.prisma.user.update({
+        where: { id },
+        data: {
+          email: `deleted-${id}@deleted.invalid`,
+          passwordHash: '!', // not a valid hash: nothing can ever match it
+          state: 'deleted',
+          deletedAt: now,
+          passwordChangedAt: now,
+          phoneNumber: null,
+          phoneHash: null,
+          phoneVerifiedAt: null,
+          mfaSecret: null,
+          mfaEnabledAt: null,
+          emailVerifiedAt: null,
+          adultVerifiedAt: null,
+          eligibility: 'unverified',
+          verifiedUntil: null,
+          reverifyReason: null,
+          suspendedUntil: null,
+        },
+      }),
+    ]);
     await this.audit.log(id, 'account.deleted', 'user', id);
     this.live.dropUser(id);
     this.events.emit({ type: 'feed.refresh' });
     // a last note to the address they used, so nobody can delete an account unnoticed
-    await this.email.send(me.email, 'Your LAMIS account was deleted', 'Your LAMIS account has been deleted, and your data has been erased.\n\nIf this was not you, contact support right away.').catch(() => undefined);
+    await this.email.send(me.email, 'Your LAMIS account was deleted', 'Your LAMIS account has been deleted, and your personal details have been erased.\n\nIf this was not you, contact support right away.').catch(() => undefined);
     return { ok: true };
   }
 }
