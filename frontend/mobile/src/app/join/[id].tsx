@@ -13,6 +13,7 @@ import { GuidelinesLink } from '@/components/GuidelinesLink';
 import { useTheme } from '@/lib/theme';
 import { get, post, type Activity } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import { useVerifyGate } from '@/lib/verifyGate';
 import { when } from '@/lib/format';
 import { useAction, useLoad } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
@@ -24,6 +25,7 @@ export default function Join() {
   const { t, tn } = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { me } = useMe();
+  const gate = useVerifyGate();
   const router = useRouter();
   const go = useGo();
   const { c } = useTheme();
@@ -40,7 +42,7 @@ export default function Join() {
 
   const instant = a.joinPolicy === 'instant' && a.spotsLeft > 0; // a full activity still has a waiting list the host never has to approve
   const adult = !!me?.adultConfirmed;
-  const verified = me?.eligibility === 'verified';
+  const verified = gate.verified;
 
   const submit = async () => {
     const r = await act.run(() => post<{ state: string; withdrawn?: Withdrawn[] }>(`/v1/activities/${id}/requests`, { intro: intro.trim() || undefined }));

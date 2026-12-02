@@ -88,10 +88,24 @@ function setAppLinks() {
 setAppLinks();
 document.getElementById("year").textContent = new Date().getFullYear();
 
+// Hero headline entrance: each line (split at the <br>) rises out of a mask, one after the other.
+// Re-run after a language change (the translation replaces the h1's HTML) and on the HERE | THERE switch.
+function animateHeroTitle() {
+  const h1 = document.getElementById("heroTitle");
+  if (!h1) return;
+  const lines = h1.innerHTML.replace(/<span class="hl"[^>]*><span>|<\/span><\/span>/g, "").split(/<br\s*\/?>/i);
+  h1.innerHTML = lines.map((line, i) => '<span class="hl"><span style="--i:' + i + '">' + line + "</span></span>").join("");
+  h1.classList.remove("is-animating");
+  void h1.offsetWidth; // restart the CSS animation
+  h1.classList.add("is-animating");
+}
+animateHeroTitle();
+
 function setMode(mode) {
   const there = mode === "there";
   hero.classList.add("is-transitioning");
   window.setTimeout(() => {
+    const changed = hero.classList.contains("is-there") !== there;
     hero.classList.toggle("is-there", there);
     // the whole page follows the mode, not just the hero (see "The whole page follows the HERE | THERE switch" in styles.css)
     document.body.classList.toggle("mode-there", there);
@@ -103,6 +117,7 @@ function setMode(mode) {
       button.setAttribute("aria-pressed", String(active));
     });
     hero.classList.remove("is-transitioning");
+    if (changed) animateHeroTitle();
   }, 130);
 }
 modeButtons.forEach(button => button.addEventListener("click", () => setMode(button.dataset.mode)));
@@ -114,6 +129,7 @@ function setLanguage(lang) {
     const value = strings[el.dataset.i18n];
     if (value !== undefined) el.innerHTML = value;
   });
+  animateHeroTitle();
   document.querySelectorAll("[data-i18n-label]").forEach(el => {
     const value = strings[el.dataset.i18nLabel];
     if (value !== undefined) el.setAttribute("aria-label", value);

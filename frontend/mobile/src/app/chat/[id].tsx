@@ -622,14 +622,8 @@ function Chat({ id }: { id: string }) {
   };
 
   // chatting is for verified adults only
+  // A member who must verify again (an admin asked, or it ran out) keeps the chat they are in: no writing box, a "Get verified" button in its place.
   const needsVerify = msgs.error instanceof ApiError && (msgs.error.code === 'VERIFICATION_REQUIRED' || msgs.error.code === 'ADULT_REQUIRED');
-  if (needsVerify)
-    return (
-      <Screen hasHeader>
-        <Empty title={t('Verify to chat')} />
-        <Btn title={t('Get verified')} onPress={() => go('/verify')} />
-      </Screen>
-    );
 
   // the host cancelled: the chat is terminated with the activity
   if (msgs.data?.ended && conv?.scope === 'match')
@@ -836,9 +830,14 @@ function Chat({ id }: { id: string }) {
       />
 
       <View style={{ paddingHorizontal: sph(16) }}>
-        <ErrorBanner message={send.error ?? safety.error ?? confirmAct.error ?? (msgs.error && !locked ? msgs.error.message : null)} />
+        <ErrorBanner message={send.error ?? safety.error ?? confirmAct.error ?? (msgs.error && !locked && !needsVerify ? msgs.error.message : null)} />
       </View>
-      {msgs.data && !msgs.data.writable ? (
+      {needsVerify ? (
+        <Animated.View style={{ padding: sp(16), gap: sp(10), paddingBottom: Animated.add(bottomGap, 16) }}>
+          <Banner>{t('Verify your identity again to read and write in this chat.')}</Banner>
+          <Btn title={t('Get verified')} onPress={() => go('/verify')} />
+        </Animated.View>
+      ) : msgs.data && !msgs.data.writable ? (
         <Animated.View style={{ padding: sp(16), paddingBottom: Animated.add(bottomGap, 16) }}>
           <Banner>{closedText}</Banner>
         </Animated.View>

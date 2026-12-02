@@ -443,13 +443,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
    the dropdowns can be a little narrower so the three fit under the search bar. The search / filters split into the cards' columns is only for
    wide windows, where the filters really fit beside it. */
 @media (min-width: 701px) {
-  .toolbar.filterbar .fb-filters { flex-wrap: nowrap; }
+  /* one line when everything fits; when it does not, the dropdowns drop to a second line (right-aligned) instead of pushing the tabs off the left edge */
+  .toolbar.filterbar .fb-filters { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .toolbar.filterbar .fb-filters > .segmented { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .toolbar.filterbar .fb-filters > .segmented::-webkit-scrollbar { display: none; }
   .toolbar.filterbar .fb-filters > .select, .toolbar.filterbar .fb-filters .select { min-width: 120px; flex: 0 1 auto; }
 }
-@media (min-width: 1001px) and (max-width: 1399px) {
+@media (min-width: 1001px) and (max-width: 1799px) {
+  /* not wide enough for search | filters side by side: the search on its own row, the filters in one row under it, all on the left */
   .page-body:has(> .split) > .toolbar.filterbar { display: flex; }
   .page-body:has(> .split) > .toolbar.filterbar > .fb-search { flex: 1 1 100%; }
-  .page-body:has(> .split) > .toolbar.filterbar > .fb-filters { margin-left: 0; }
+  .page-body:has(> .split) > .toolbar.filterbar > .fb-filters { margin-left: 0; justify-content: flex-start; width: 100%; }
 }
 
 /* Attendance on a tablet or phone: the open list (People or Hosts) takes the full width, like the search and tabs above it

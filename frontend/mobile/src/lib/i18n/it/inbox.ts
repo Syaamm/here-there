@@ -330,6 +330,8 @@ export const inbox: Record<string, string> = {
   'Reports': 'Segnalazioni',
   'Blocked': 'Bloccati',
   'Verify to chat': 'Verificati per chattare',
+  'Verify your identity again to add or change plans.': 'Verifica di nuovo la tua identità per aggiungere o modificare i piani.',
+  'Verify your identity again to read and write in this chat.': 'Verifica di nuovo la tua identità per leggere e scrivere in questa chat.',
   "Group chat is for verified adults. You can keep exploring, and chat opens as soon as you're verified.": 'La chat di gruppo è riservata agli adulti verificati. Puoi continuare a esplorare: la chat si apre appena sei verificato.',
   'Get verified': 'Verificati',
   'This chat has ended': 'Questa chat è terminata',

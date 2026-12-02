@@ -49,7 +49,11 @@ const allowed = (role: Role, perms: Permission[]) => {
 
 /** Where the console lives (`/admin/`, from vite.config's base). A page's address is that plus `section/tab`, e.g. `/admin/reports/appeals`. */
 const BASE = import.meta.env.BASE_URL;
-const pagePath = (section: string, tab = '') => `${BASE}${section}${tab ? '/' + tab : ''}`;
+// A section's first tab is its default (an address with no tab opens it), so its address is just `/admin/reports`, not `/admin/reports/reports`.
+const pagePath = (section: string, tab = '') => {
+  const first = SECTIONS.find((s) => s.id === section)?.tabs?.[0]?.id;
+  return `${BASE}${section}${tab && tab !== first ? '/' + tab : ''}`;
+};
 // An old bookmark or link in the earlier style (`/admin/#/reports/appeals?status=resolved`) is turned into the clean address,
 // without reloading, so existing links keep working (on opening the console, and if such an address is typed while it is open).
 const fixOldAddress = () => {
@@ -212,7 +216,7 @@ function Console({ session: signedIn, updateSession, loc, go, reportId, setRepor
     try {
       const saved = localStorage.getItem('ht_admin_side');
       // no choice made yet: a small laptop window starts with the narrow strip of icons, so the page gets the room
-      return saved ? saved === 'collapsed' : window.innerWidth > 900 && window.innerWidth <= 1180;
+      return saved ? saved === 'collapsed' : window.innerWidth > 900 && window.innerWidth <= 1400;
     } catch {
       return false;
     }

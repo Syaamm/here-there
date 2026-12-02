@@ -3,6 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // The console is designed for a desktop screen (1920 x 1080, the common size). A tablet held sideways (touch, 1000-1599px wide) is
+      // laid out as a 1600px-wide screen and scaled down to fit, so it looks like the desktop does instead of everything being oversized.
+      // A phone, a tablet held upright and every mouse-and-keyboard computer keep the normal responsive layout.
+      (function () {
+        var DESIGN_W = 1600;
+        function fit() {
+          try {
+            var meta = document.querySelector('meta[name="viewport"]');
+            if (!meta) return;
+            var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+            var w = window.screen.width;
+            var h = window.screen.height;
+            var tablet = touch && w > h && w >= 1000 && w < DESIGN_W;
+            meta.setAttribute('content', tablet ? 'width=' + DESIGN_W + ', initial-scale=' + (w / DESIGN_W).toFixed(3) : 'width=device-width, initial-scale=1.0');
+          } catch (e) {}
+        }
+        fit();
+        window.addEventListener('orientationchange', fit);
+        window.addEventListener('resize', fit);
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />

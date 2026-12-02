@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, can, get, type Session } from '../api';
+import { api, get, mayDo, type Session } from '../api';
 import { Select } from '../controls';
 import { Chip, ErrorBanner, Loading, useAction, useLoad } from '../ui';
 
@@ -114,7 +114,8 @@ function OneLimit({ title, text, label, which, current, choices, show, editable,
 export function LimitCard({ me, side }: { me: Session; side: 'here' | 'there' }) {
   const { data, error, loading, reload } = useLoad(() => get<Reply>('/v1/admin/regions'), []);
   const root = data?.items.find((p) => p.kind === 'global') ?? null;
-  const editable = can.admin(me.role);
+  const editTime = mayDo(me, 'set_time_limit'); // how far ahead plans can be made (admins always)
+  const editPlace = mayDo(me, 'set_place_limit'); // the radius around a city (admins always)
   const noun = side === 'here' ? 'activities' : 'trips';
   const range = data?.ranges[side];
   const monthChoices = range ? Array.from({ length: range.max - range.min + 1 }, (_, i) => range.min + i) : [];
@@ -138,7 +139,7 @@ export function LimitCard({ me, side }: { me: Session; side: 'here' | 'there' })
             range={range}
             unit="months"
             show={months}
-            editable={editable}
+            editable={editTime}
             data={data}
             onSaved={reload}
           />
@@ -154,7 +155,7 @@ export function LimitCard({ me, side }: { me: Session; side: 'here' | 'there' })
               range={kmRange}
               unit="km"
               show={kms}
-              editable={editable}
+              editable={editPlace}
               data={data}
               onSaved={reload}
             />

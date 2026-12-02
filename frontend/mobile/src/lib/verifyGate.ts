@@ -12,10 +12,12 @@ export type Gated = 'join' | 'publish' | 'edit' | 'travel' | 'report';
  * who is not verified yet they say "Get verified to ..." and tapping one opens the identity verification page.
  */
 export function useVerifyGate() {
-  const { me, isGuest, logout } = useMe();
+  const { me, isGuest, logout, reload } = useMe();
   const { t } = useT();
   const router = useRouter();
-  const verified = !isGuest && me?.eligibility === 'verified';
+  // the server's own rule (requireVerified): verified, and not past the date it ran out
+  const lapsed = !!me?.verifiedUntil && +new Date(me.verifiedUntil) < Date.now();
+  const verified = !isGuest && me?.eligibility === 'verified' && !lapsed;
 
   const TITLE: Record<Gated, string> = isGuest
     ? {
@@ -43,5 +45,8 @@ export function useVerifyGate() {
     router.push('/verify' as never);
   };
 
-  return { verified, isGuest, ask, title: (what: Gated) => TITLE[what] };
+  /** Read the account again now: an admin may have asked for a new check since the app last looked (it only looks every 30 s). */
+  const refresh = () => reload();
+
+  return { verified, isGuest, ask, refresh, title: (what: Gated) => TITLE[what] };
 }

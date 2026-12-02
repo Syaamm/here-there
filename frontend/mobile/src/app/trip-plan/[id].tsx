@@ -7,7 +7,7 @@ import { Text } from '@/components/ScaledText';
 import { TripCalendar } from '@/components/TripCalendar';
 import { TripThumb } from '@/components/Cards';
 import { softShadow, WHITE } from '@/components/TripParts';
-import { Avatar, Btn, Card, Chip, Empty, ErrorBanner, Field, Row, Screen, Sheet, Spinner, Txt } from '@/components/ui';
+import { Avatar, Banner, Btn, Card, Chip, Empty, ErrorBanner, Field, Row, Screen, Sheet, Spinner, Txt } from '@/components/ui';
 import { DayStrip, Segmented } from '@/components/DayStrip';
 import { Swap } from '@/components/Pop';
 import { ApiError, del, get, patch, post, type Trip } from '@/lib/api';
@@ -22,6 +22,8 @@ import { sc, sp, sph } from '@/lib/scale';
 type Line = { id: string; kind: 'itinerary'; title: string; note: string | null; day: string | null; time: string | null; addedBy: string; canEdit: boolean };
 type Plan = {
   editable: boolean;
+  /** the person has to verify again: the plan can be read but not changed */
+  needsVerification?: boolean;
   itinerary: { days: { day: string; locked: boolean; items: Line[] }[]; ideas: { items: Line[]; total: number } };
 };
 
@@ -239,6 +241,12 @@ export default function TripPlan() {
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       {plan.loading && !p && <Spinner />}
       {forbidden ? <Empty title={t('The plan is for the group')} /> : <ErrorBanner message={plan.error?.message} />}
+      {p?.needsVerification ? (
+        <View style={{ gap: sp(10) }}>
+          <Banner>{t('Verify your identity again to add or change plans.')}</Banner>
+          <Btn title={t('Get verified')} onPress={() => router.push('/verify' as never)} />
+        </View>
+      ) : null}
       {p ? (
         <>
           {/* the trip this plan belongs to */}
