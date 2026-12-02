@@ -12,6 +12,15 @@ import { decodeKeyset, pageLimit, sliceKeyset } from '../common/paging';
 import { contentProblem, parse } from '../common/validate';
 
 const DAY = 24 * 3600 * 1000;
+/** Whether this person may write to a plan right now (verified adult, not lapsed). */
+function isVerified(me: User) {
+  try {
+    requireVerified(me);
+    return true;
+  } catch {
+    return false;
+  }
+}
 /** Most lines one trip plan can hold. */
 export const MAX_PLAN_ITEMS = 60;
 /** How many ideas the plan itself carries; the rest is read with `GET .../plan/items`. */
@@ -95,7 +104,7 @@ export class TripPlanService {
       day: r.day,
       time: r.startTime,
       addedBy: names.get(r.createdById) ?? 'A member',
-      canEdit: open && (r.createdById === me.id || trip.hostId === me.id) && !(r.kind === 'itinerary' && this.passed(trip, r.day)),
+      canEdit: open && isVerified(me) && (r.createdById === me.id || trip.hostId === me.id) && !(r.kind === 'itinerary' && this.passed(trip, r.day)),
     }));
   }
 
@@ -114,13 +123,16 @@ export class TripPlanService {
       this.prisma.tripItem.count({ where: ideaWhere }),
     ]);
     const open = !['cancelled', 'completed'].includes(trip.status) && trip.dateEnd.getTime() >= Date.now();
+    // someone who has to verify again (an admin asked, it ran out) can still read the plan but not change it
+    const verified = isVerified(me);
     // inside a day the lines run in the order of the day: anything with no time first, then by the clock (ties keep the order they were added)
     const keys = [...new Set(dated.map((r) => r.day!.toISOString().slice(0, 10)))].sort();
     const groups = keys.map((d) => ({ day: d, rows: dated.filter((r) => r.day!.toISOString().slice(0, 10) === d).sort((x, y) => (x.startTime ?? '').localeCompare(y.startTime ?? '')) }));
     const made = new Map((await this.lines(me, trip, [...groups.flatMap((g) => g.rows), ...ideas])).map((l) => [l.id, l]));
     const some = (rows: TripItem[]) => rows.map((r) => made.get(r.id)!);
     return {
-      editable: open,
+      editable: open && verified,
+      needsVerification: !verified,
       itinerary: {
         days: groups.map((g) => ({ day: g.day, locked: this.passed(trip, new Date(`${g.day}T12:00:00Z`)), items: some(g.rows) })),
         // lines without a day: the first few, and how many there are in all
@@ -172,6 +184,7 @@ export class TripPlanService {
   }
 
   async update(me: User, tripId: string, itemId: string, body: unknown) {
+    requireVerified(me);
     const dto = parse(itemUpdateSchema, body);
     const { trip, item } = await this.editable(me, tripId, itemId);
     this.checkText(dto.title, dto.note);
@@ -187,6 +200,7 @@ export class TripPlanService {
   }
 
   async remove(me: User, tripId: string, itemId: string) {
+    requireVerified(me);
     const { trip, item } = await this.editable(me, tripId, itemId);
     if (item.kind === 'itinerary' && this.passed(trip, item.day)) throw E.conflict('DAY_PASSED', DAY_PASSED);
     await this.prisma.tripItem.delete({ where: { id: itemId } });

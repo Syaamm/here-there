@@ -287,7 +287,7 @@ function ActivityForm({ onReset }: { onReset: () => void }) {
       void dropDraft('activity', f);
       await tellWithdrawn(a.withdrawn, t('Your activity is live'));
       go(`/activity/${a.id}`);
-    } else void clash.reload(); // refused because of a clash: show what is in the way
+    } else (void clash.reload(), void gate.refresh()); // refused because of a clash: show what is in the way; or because a new identity check is needed: the button turns into "Get verified"
   };
 
   // set the whole start (day and clock) from one moment, for the quick picks

@@ -243,9 +243,6 @@ export default function Verify() {
             <Txt variant="small">{method === 'face' ? t('• Matching your face to your ID is biometric data. It is used only for this check, and only with your consent.') : t('• This check uses your ID document only: no selfie and no face matching, so nothing biometric.')}</Txt>
           </AcctCard>
 
-          {mode === 'manual' && (
-            <Banner tone="warn">{t('Test version: a team member approves you manually.')}</Banner>
-          )}
           {mode === 'sandbox' && (
             <Banner tone="warn">{t('Sandbox: you choose a simulated result.')}</Banner>
           )}

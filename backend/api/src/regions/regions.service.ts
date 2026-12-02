@@ -194,6 +194,13 @@ export class RegionsService implements OnModuleInit {
 
   async update(actor: User, key: string, body: unknown) {
     const dto = parse(updateRegionSchema, body);
+    // admins change anything; staff only the limit an admin switched on for them (place limit = the radius, time limit = how far ahead plans can be made)
+    if (actor.role !== 'admin') {
+      const may = (p: 'set_place_limit' | 'set_time_limit') => actor.staffPermissions.includes(p);
+      if (dto.name !== undefined) throw E.forbidden('ADMIN_ONLY', 'Only an admin can rename a place');
+      if (dto.areaKm !== undefined && !may('set_place_limit')) throw E.forbidden('NOT_ALLOWED', 'You are not allowed to change the place limit');
+      if ((dto.hereMonths !== undefined || dto.thereMonths !== undefined) && !may('set_time_limit')) throw E.forbidden('NOT_ALLOWED', 'You are not allowed to change the time limit');
+    }
     const { row } = await this.mustExist(key);
     const data = {
       ...(dto.name !== undefined && { name: dto.name }),
@@ -284,7 +291,8 @@ export class RegionsAdminController {
     return this.regions.resetCityLimits(me);
   }
 
-  @Staff('admin')
+  // staff too, but only for the limit an admin switched on for them (checked inside update)
+  @Staff(...ALL)
   @Patch('regions/:key')
   update(@CurrentUser() me: User, @Param('key') key: string, @Body() body: unknown) {
     return this.regions.update(me, key, body);

@@ -329,7 +329,7 @@ function TripForm({ onReset }: { onReset: () => void }) {
       void dropDraft('trip', f);
       await tellWithdrawn(created.withdrawn, t('Your trip is live'));
       go(`/trip/${created.id}`);
-    } else void clash.reload(); // refused because of a clash: show what is in the way
+    } else (void clash.reload(), void gate.refresh()); // refused because of a clash: show what is in the way; or because a new identity check is needed: the button turns into "Get verified"
   };
 
   const stepNames = [t('Destination and vibe'), t('Budget and preferences'), t('Group guidelines'), t('Review and publish')];

@@ -9,6 +9,7 @@ import { PillButton } from '@/components/ActivityParts';
 import { Btn, Card, CheckRow, ErrorBanner, Field, Pill, PillRow, Screen, Txt, useGo } from '@/components/ui';
 import { get, post, type Trip } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import { useVerifyGate } from '@/lib/verifyGate';
 import { EXPERIENCE } from '@/lib/constants';
 import { dateSpan, money } from '@/lib/format';
 import { useAction, useLoad } from '@/lib/hooks';
@@ -24,6 +25,7 @@ export default function Apply() {
   const { t } = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { me } = useMe();
+  const gate = useVerifyGate();
   const router = useRouter();
   const { c } = useTheme();
   const go = useGo();
@@ -43,7 +45,7 @@ export default function Apply() {
   if (!trip) return <Screen hasHeader><Txt>{t('Trip not found.')}</Txt></Screen>;
 
   const adult = !!me?.adultConfirmed;
-  const verified = me?.eligibility === 'verified';
+  const verified = gate.verified;
   // Send stays grey until the three boxes are ticked (and the person is 18+ and verified, with nothing clashing); then it
   // turns green. The introduction is not part of that: tapping Send without one simply takes you to its box.
   const ready = budgetOk && datesOk && guidelines && adult && verified && clash.firm.length === 0;

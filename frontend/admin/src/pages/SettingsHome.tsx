@@ -1,4 +1,4 @@
-import { can, type Session } from '../api';
+import { can, mayDo, type Session } from '../api';
 import { Chip, Icon, Page } from '../ui';
 import { CategoriesPanel } from './Categories';
 import { LimitCard } from './Limit';
@@ -8,7 +8,8 @@ import { LimitCard } from './Limit';
  * for Here (activities) on the left and one for There (trips) on the right, each holding that side's planning window and its categories.
  */
 export function SettingsHome({ me, security, integrations, mfaOn, go }: { me: Session; security: boolean; integrations?: boolean; mfaOn: boolean | null; go: (tab: string, focus?: string) => void }) {
-  const planning = can.admin(me.role); // the planning window (how far ahead plans can be made): admins only
+  // the planning window (time limit) and the radius (place limit): admins, and staff an admin switched either one on for
+  const planning = can.admin(me.role) || mayDo(me, 'set_time_limit') || mayDo(me, 'set_place_limit');
   const categories = can.moderate(me.role); // the categories: staff too (Integrations stay with admins)
   return (
     <Page fill title="Settings">

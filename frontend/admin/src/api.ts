@@ -6,7 +6,7 @@ export type Role = 'user' | 'guest' | 'staff' | 'admin';
 /** The parts of the console an admin can switch on or off for each staff member. */
 export type Area = 'reports' | 'verification' | 'users' | 'content';
 /** The single things staff may do, each its own switch (the server checks them too). */
-export type Action = 'resolve_reports' | 'decide_appeals' | 'hide_messages' | 'warn_users' | 'suspend_users' | 'decide_verification' | 'decide_attendance' | 'remove_content' | 'require_reverification';
+export type Action = 'resolve_reports' | 'decide_appeals' | 'hide_messages' | 'warn_users' | 'suspend_users' | 'decide_verification' | 'decide_attendance' | 'remove_content' | 'require_reverification' | 'set_place_limit' | 'set_time_limit';
 export type Permission = Area | Action;
 export const PERMISSIONS: { id: Area; label: string }[] = [
   { id: 'reports', label: 'Reports' },
@@ -24,6 +24,8 @@ export const ACTIONS: { id: Action; label: string; desc: string }[] = [
   { id: 'require_reverification', label: 'Require a new identity check', desc: 'Make a person verify again before they can join or chat' },
   { id: 'decide_attendance', label: 'Decide attendance', desc: 'Mark who came and settle attendance disputes' },
   { id: 'remove_content', label: 'Remove activities, trips and members', desc: 'Take a plan down or remove someone from it' },
+  { id: 'set_place_limit', label: 'Set the place limit', desc: 'Change the radius around a city that counts as nearby (Settings)' },
+  { id: 'set_time_limit', label: 'Set the time limit', desc: 'Change how far ahead activities and trips can be planned (Settings)' },
 ];
 export type Session = { token: string; refreshToken?: string; email: string; role: Role; name: string; permissions?: Permission[] };
 

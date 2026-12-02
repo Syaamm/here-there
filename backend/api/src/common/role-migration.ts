@@ -42,7 +42,8 @@ export class RoleMigration implements OnModuleInit {
   private async grantActions() {
     const MARK = 'system.staff_actions_granted';
     if (await this.prisma.auditEvent.findFirst({ where: { action: MARK }, select: { id: true } })) return;
-    const grant = STAFF_ACTIONS.filter((a) => a !== 'require_reverification');
+    // (the place and time limits are admin-only settings: never handed out by this old, one-time grant)
+    const grant = STAFF_ACTIONS.filter((a) => a !== 'require_reverification' && a !== 'set_place_limit' && a !== 'set_time_limit');
     const staff = await this.prisma.user.findMany({ where: { role: 'staff', state: { not: 'deleted' } }, select: { id: true, staffPermissions: true } });
     for (const s of staff) await this.prisma.user.update({ where: { id: s.id }, data: { staffPermissions: [...new Set([...s.staffPermissions, ...grant])] } });
     await this.prisma.auditEvent.create({ data: { action: MARK, objectType: 'system', objectId: 'staff', metadata: JSON.stringify({ staff: staff.length }) } });

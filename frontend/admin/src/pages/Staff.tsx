@@ -6,7 +6,8 @@ import { askConfirm, Avatar, Chip, Empty, errMsg, ErrorBanner, FilterBar, Icon, 
 type Member = { id: string; email: string; displayName: string | null; photoUrl: string | null; role: Role; permissions: Permission[]; state: string; mfaEnabled: boolean; mustChangePassword: boolean; createdAt: string };
 const MIN = 10; // the same minimum the server asks for
 
-const ALL_PERMS: Permission[] = [...PERMISSIONS.map((p) => p.id), ...ACTIONS.map((a) => a.id)];
+// a new staff member starts with everything on except the two limit settings (an admin switches those on on purpose)
+const ALL_PERMS: Permission[] = [...PERMISSIONS.map((p) => p.id), ...ACTIONS.map((a) => a.id)].filter((p) => p !== 'set_place_limit' && p !== 'set_time_limit');
 
 /** Admin only: the console's accounts. Staff use only the parts an admin allows. */
 export function StaffPage({ me }: { me: Session }) {

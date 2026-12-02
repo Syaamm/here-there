@@ -36,7 +36,7 @@ export function ContentPage({ me }: { me: Session }) {
   const to = dayStart ? new Date(+dayStart + 86400000) : new Date(now.getFullYear(), now.getMonth() + month + 1, 1);
   // how many months the chosen day is from this month: the arrows step from there (from 1 December, "previous" gives November)
   const shownMonth = dayStart ? (dayStart.getFullYear() - now.getFullYear()) * 12 + dayStart.getMonth() - now.getMonth() : month;
-  const monthName = dayStart ? dayStart.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : from.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const monthName = dayStart ? dayStart.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : from.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   // activities sit on the day they take place, trips on the day they start (their travel date), not on the day they were added
   const [pageNo, setPageNo] = useState(1);
   useEffect(() => setPageNo(1), [tab, status, month, day, qNow]);
