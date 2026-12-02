@@ -248,7 +248,7 @@ function UserPanel(p: { u: U; me: Session; busy: boolean; onSuspend: (u: U) => v
             {u.homeCity ? ` · ${u.homeCity}` : ''} · joined {day(u.createdAt)}
           </span>
           <div className="up-chips">
-            {u.state === 'active' ? <Chip value="Active" tone="ok" /> : <Chip value={u.state === 'suspended' && u.suspendedUntil ? `Suspended to ${day(u.suspendedUntil)}` : u.state} tone="dark" />}
+            {u.state === 'active' ? <Chip value="Active" tone="ok" /> : <Chip value={u.state === 'suspended' && u.suspendedUntil ? `Suspended until ${day(u.suspendedUntil)}` : u.state} tone="dark" />}
             {u.eligibility === 'verified' ? <Chip value="ID verified" tone="ok" /> : <Chip value={IDENTITY_WORD[u.eligibility] ?? u.eligibility} tone="line" />}
             {isGuest(u) && <Chip value="Guest" tone="plain" />}
           </div>

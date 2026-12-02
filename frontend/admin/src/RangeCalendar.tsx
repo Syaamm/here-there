@@ -11,7 +11,7 @@ const WEEK = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
  * One calendar to choose a first and a last day: click the first day, then the last. Clicking a day before the first one starts
  * again from it, so the first day is never after the last. Days after `max` (when given) cannot be chosen. A single click twice is one day.
  */
-export function RangeCalendar({ anchor, from, to, max, onPick, onClose }: { anchor: HTMLElement | null; from: string; to: string; max?: string; onPick: (from: string, to: string) => void; onClose: () => void }) {
+export function RangeCalendar({ anchor, from, to, max, onPick, onClose, closeOnAnchor }: { anchor: HTMLElement | null; from: string; to: string; max?: string; onPick: (from: string, to: string) => void; onClose: () => void; /** a press on the control the calendar hangs from closes it (so that control's own dropdown never opens on top of the calendar) */ closeOnAnchor?: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
   const modeRef = useRef<'days' | 'months' | 'years'>('days');
   const [month, setMonth] = useState(() => {
@@ -46,7 +46,8 @@ export function RangeCalendar({ anchor, from, to, max, onPick, onClose }: { anch
   useEffect(() => {
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (panel.current?.contains(t) || anchor?.contains(t)) return;
+      if (panel.current?.contains(t)) return;
+      if (anchor?.contains(t) && !closeOnAnchor) return;
       onClose();
     };
     const key = (e: KeyboardEvent) => {
@@ -60,7 +61,7 @@ export function RangeCalendar({ anchor, from, to, max, onPick, onClose }: { anch
       document.removeEventListener('mousedown', down);
       document.removeEventListener('keydown', key);
     };
-  }, [anchor, onClose]);
+  }, [anchor, onClose, closeOnAnchor]);
 
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const lead = (first.getDay() + 6) % 7; // Monday first

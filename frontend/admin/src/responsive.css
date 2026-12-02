@@ -532,3 +532,32 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .page-body.fill > .ns-cols > .ns-grid > .ns-scroll.ns-box { height: auto; min-height: 0; max-height: none; }
   .page-body.fill > .ns-cols .ns-box > .ns-list { flex: none; max-height: none; overflow: visible; }
 }
+
+/* ------------------------------------------------------------ Dashboard, narrow or upright only (1100px or less, or portrait): the activity chart first (its days filter is in its header), then Reports and Verification as two tiles side by side. A wide screen keeps the original layout (tiles left, chart right, days at the top of the page). */
+@media (max-width: 1100px), (orientation: portrait) {
+  .ov-top { grid-template-columns: minmax(0, 1fr); }
+  .ov-top > .card { order: 1; }
+  .ov-tiles { order: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+  .ov-tiles > .ov-rep, .ov-tiles > .ov-ver { min-height: 200px; }
+  .ov-top .card .card-head .ov-controls { flex-wrap: wrap; justify-content: flex-end; }
+  .ov-top .trend-plot { height: clamp(200px, 34vh, 380px); }
+}
+@media (max-width: 560px) {
+  .ov-tiles { grid-template-columns: minmax(0, 1fr); }
+  .ov-tiles > .ov-rep, .ov-tiles > .ov-ver { min-height: 0; }
+}
+
+/* ------------------------------------------------------------ confirm / reason dialogs (Delete, Approve, Warn...): sized to their content.
+   The form already spaces its items 16px apart, so the title, message and buttons add no margin of their own; a confirm with only a
+   line of text is narrower. */
+.dialog form > h2 { margin: 0; }
+.dialog form > p { margin: 0; }
+.dialog form > .row.end { margin-top: 0; padding-top: 14px; }
+.dialog.compact { width: min(440px, calc(100vw - 32px)); padding: 20px 24px; }
+.dialog.compact form { gap: 12px; }
+
+/* ------------------------------------------------------------ Staff list: on a small or upright screen the "Can use" column shows only the "x of y actions" chip, not the four area chips */
+.staff-areas { display: contents; }
+@media (max-width: 1100px), (orientation: portrait) {
+  .staff-areas { display: none; }
+}

@@ -405,7 +405,9 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async personFilter(needle: string, who: 'by' | 'against' | 'both'): Promise<Prisma.ReportWhereInput> {
-    const people = await this.prisma.user.findMany({ where: { OR: [{ email: { contains: needle, mode: 'insensitive' } }, { profile: { displayName: { contains: needle, mode: 'insensitive' } } }, { id: needle }] }, select: { id: true }, take: 50 });
+    // a full email address (or an ID) is exactly one person: use only that account, not every longer address that contains it
+    const exact = await this.prisma.user.findFirst({ where: { OR: [{ email: { equals: needle, mode: 'insensitive' } }, { id: needle }] }, select: { id: true } });
+    const people = exact ? [exact] : await this.prisma.user.findMany({ where: { OR: [{ email: { contains: needle, mode: 'insensitive' } }, { profile: { displayName: { contains: needle, mode: 'insensitive' } } }, { id: needle }] }, select: { id: true }, take: 50 });
     const ids = people.map((p) => p.id);
     if (ids.length === 0) return { id: '__none__' };
     if (who === 'by') return { reporterId: { in: ids } };
@@ -521,6 +523,14 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
     // search by person: "against" = reports about them (or their message, activity or trip), "by" = reports they filed
     const needle = paging.q?.trim().slice(0, 80);
     if (needle) where.AND = [await this.personFilter(needle, paging.who === 'by' ? 'by' : paging.who === 'against' ? 'against' : 'both')];
+    // with a person search, how many reports each tab holds for that person (same filters, whatever the tab): Waiting, Action taken, No action needed
+    let counts: { waiting: number; resolved: number; dismissed: number } | null = null;
+    if (needle) {
+      const { status: _tab, id: _appealing, ...forCounts } = where;
+      const grouped = await this.prisma.report.groupBy({ by: ['status'], where: forCounts, _count: { _all: true } });
+      const n = (...s: string[]) => grouped.filter((g) => s.includes(g.status)).reduce((a, g) => a + g._count._all, 0);
+      counts = { waiting: n('open', 'in_review'), resolved: n('resolved'), dismissed: n('dismissed') };
+    }
     // a search is read by page number ("Page 1 / 10"): every state, newest first
     let numbered: { page: number; pages: number; total: number; pageSize: number } | null = null;
     const include = { reporter: { select: { id: true, email: true, profile: { select: { displayName: true } } } } };
@@ -627,7 +637,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
         repeatOffender: subject ? (flags.get(subject) ?? null) : null,
       };
     });
-    return { items: numbered ? items : orderQueue(items), nextCursor, ...(numbered ? { ...(numbered as object), focused: paging.focus ?? null } : {}) };
+    return { items: numbered ? items : orderQueue(items), nextCursor, ...(counts ? { counts } : {}), ...(numbered ? { ...(numbered as object), focused: paging.focus ?? null } : {}) };
   }
 
   /** Who is carrying what: each moderator's open reports, how long the oldest has waited, and what the queue looks like. */

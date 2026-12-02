@@ -144,19 +144,27 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
   useEffect(() => {
     setUrlParam('who', null);
   }, []);
-  // A search stays inside the tab and the type that are chosen (Waiting, Action taken, No action needed). The one exception is a
-  // search opened from a person's profile ("Reports against"): that looks across every state until a tab is picked.
-  const [allStates, setAllStates] = useState(() => !!urlParam('q'));
-  const pickStatus = (s: 'waiting' | 'resolved' | 'dismissed') => (setAllStates(false), setJump(null), setStatus(s));
-  const everyState = allStates && !!term;
+  // A search stays inside the tab that is chosen (Waiting, Action taken, No action needed), and each tab shows how many reports
+  // it holds for that person (`counts`, from the server). A search opened from a person's profile ("Reports against") opens on the
+  // first of the three tabs that has any, so the three numbers add up to the "Reports against" on the profile.
+  const [autoPick, setAutoPick] = useState(() => !!urlParam('q'));
+  const pickStatus = (s: 'waiting' | 'resolved' | 'dismissed') => (setAutoPick(false), setJump(null), setStatus(s));
   const [pageNo, setPageNo] = useState(1);
-  useEffect(() => setPageNo(1), [term, who, status, category, everyState]);
+  useEffect(() => setPageNo(1), [term, who, status, category]);
   // a report linked from elsewhere that is not on the page on screen: ask for the page that holds it (`jump`), then stay on that page
   const [jump, setJump] = useState<string | null>(null);
   const jumpTried = useRef<string | null>(null);
-  const params = new URLSearchParams({ limit: '20', page: String(pageNo), ...(!focusId && !everyState && { status }), ...(category && { category }), ...(term && { q: term, who }), ...(jump && { focus: jump }) });
+  const params = new URLSearchParams({ limit: '20', page: String(pageNo), ...(!focusId && { status }), ...(category && { category }), ...(term && { q: term, who }), ...(jump && { focus: jump }) });
   // every list is read a page at a time (Waiting too: in queue order, urgent first), "Load more" asks for the next page
-  const { data, error, loading, reload } = useLoad(() => get<{ items: R[]; nextCursor?: string | null; page?: number; pages?: number; total?: number; focused?: string | null }>('/v1/admin/reports?' + params), [status, category, focusId, term, who, pageNo, everyState, jump], 10000);
+  const { data, error, loading, reload } = useLoad(() => get<{ items: R[]; nextCursor?: string | null; page?: number; pages?: number; total?: number; focused?: string | null; counts?: { waiting: number; resolved: number; dismissed: number } }>('/v1/admin/reports?' + params), [status, category, focusId, term, who, pageNo, jump], 10000);
+  // opened from a person's profile: land on the first tab that has reports for them (Waiting, then Action taken, then No action needed)
+  useEffect(() => {
+    if (!autoPick || !data?.counts) return;
+    setAutoPick(false);
+    const c = data.counts;
+    const first = c.waiting > 0 ? 'waiting' : c.resolved > 0 ? 'resolved' : c.dismissed > 0 ? 'dismissed' : 'waiting';
+    if (first !== status) setStatus(first);
+  }, [autoPick, data]); // eslint-disable-line react-hooks/exhaustive-deps
   // how many wait, for the tab's number (a small summary, not the queue)
   const summary = useLoad(() => get<{ total: number }>('/v1/admin/reports/waiting'), [], 10000);
   const refreshAll = () => (reload(), summary.reload());
@@ -188,6 +196,8 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
 
   const [sel, setSel] = useUrlParam<string>('report');
   const selected = items.find((r) => r.id === sel) ?? items[0] ?? null;
+  // an error from an action on one report (for example "User not found") does not follow you to the next report
+  useEffect(() => act.clear(), [sel]); // eslint-disable-line react-hooks/exhaustive-deps
   // On a phone or small tablet the list and the report are one pane each (responsive.css reads data-pane): tapping a report opens
   // it, "All reports" comes back. A report you were on when the page was reloaded (or opened from the audit log) opens at once.
   const [pane, setPane] = useState<'list' | 'detail'>(() => (focusId || urlParam('report') ? 'detail' : 'list'));
@@ -223,10 +233,10 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
             value={status}
             onChange={pickStatus}
             options={[
-              // while searching inside Waiting, the number is how many of the found reports are waiting
-              { id: 'waiting', label: 'Waiting', count: term && status === 'waiting' && !everyState && data?.total != null ? data.total : (summary.data?.total ?? 0) },
-              { id: 'resolved', label: 'Action taken' },
-              { id: 'dismissed', label: 'No action needed' },
+              // while searching for a person, each tab's number is how many of the found reports it holds; otherwise only Waiting has one (the whole queue)
+              { id: 'waiting', label: 'Waiting', count: term && data?.counts ? data.counts.waiting : (summary.data?.total ?? 0) },
+              { id: 'resolved', label: 'Action taken', ...(term && data?.counts ? { count: data.counts.resolved } : {}) },
+              { id: 'dismissed', label: 'No action needed', ...(term && data?.counts ? { count: data.counts.dismissed } : {}) },
             ]}
           />
           <Select aria-label="Reports against or filed by the person" value={who} onChange={(v) => setWho(v as 'both' | 'against' | 'by')}>
@@ -246,9 +256,9 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
           slot,
         )
       )}
-      <ErrorBanner message={failed ?? act.error} onRetry={() => (reload(), summary.reload())} />
+      <ErrorBanner message={failed ?? act.error} onRetry={() => (act.clear(), reload(), summary.reload())} />
       {loading && !data && <Loading rows={6} />}
-      {ready && items.length === 0 && <Empty>{focusId ? 'Report not found.' : term ? `No ${everyState ? '' : status === 'waiting' ? 'waiting ' : status === 'resolved' ? '“action taken” ' : '“no action needed” '}reports ${who === 'by' ? 'filed by' : who === 'against' ? 'against' : 'about or filed by'} “${term}”.` : 'No reports.'}</Empty>}
+      {ready && items.length === 0 && <Empty>{focusId ? 'Report not found.' : term ? `No ${status === 'waiting' ? 'waiting ' : status === 'resolved' ? '“action taken” ' : '“no action needed” '}reports ${who === 'by' ? 'filed by' : who === 'against' ? 'against' : 'about or filed by'} “${term}”.` : 'No reports.'}</Empty>}
       {items.length > 0 && (
         <div className="split" data-pane={pane}>
           <section className="split-list" aria-label="Reports">
@@ -289,6 +299,13 @@ export function ReportsPage({ me, openUser, focusId, onClearFocus }: { me: Sessi
             {!focusId && <PageBar page={data?.page ?? 1} pages={data?.pages ?? 1} total={data?.total ?? items.length} noun={['report', 'reports']} onPage={(p) => (setJump(null), setPageNo(p))} busy={loading} />}
           </section>
           <section className="split-detail" aria-label="Report">
+            {/* small screens only (responsive.css): back to the list of reports */}
+            {!focusId && (
+              <button className="btn small split-back" onClick={() => (setPane('list'), setSel(null))}>
+                <Icon name="back" />
+                All reports
+              </button>
+            )}
             {selected &&<Detail key={selected.id} r={selected} mod={mod} busy={act.busy} openUser={openUser} from={`report:${selected.id}:${status}`} canSeePeople={me.role === 'admin' || !!me.permissions?.includes('users')} me={me} onResolve={resolve} onRestore={restore} />}
           </section>
         </div>
