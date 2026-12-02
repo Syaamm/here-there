@@ -191,6 +191,13 @@ export function UsersPage({ me, focusId, onClearFocus, openReport, onShowReports
             <PageBar page={users.data.page ?? 1} pages={users.data.pages ?? 1} total={users.data.total ?? rows.length} noun={['person', 'people']} onPage={setPageNo} busy={users.loading} />
           </section>
           <section className="split-detail" aria-label="Person">
+            {/* small screens only (responsive.css): back to the list of people */}
+            {!focusId && (
+              <button className="btn small split-back" onClick={() => (setPane('list'), setOpen(null))}>
+                <Icon name="back" />
+                All users
+              </button>
+            )}
             {selected ? (
               <UserPanel key={selected.id} u={selected} me={me} busy={act.busy} onSuspend={suspend} onRestore={restore} onWarn={warn} onReverify={reverify} onReset={reset} onOverturn={overturn} onResetMfa={resetMfa} openReport={openReport} onShowReports={onShowReports} />
             ) : (

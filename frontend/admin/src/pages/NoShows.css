@@ -102,7 +102,7 @@
 .page-body.fill > .ns-grid { min-height: 0; }
 .ns-hosts-box .ns-host-list { max-height: 360px; overflow-y: auto; }
 .ns-grid > .ns-scroll.ns-box { height: clamp(460px, 72vh, 760px); max-height: none; }
-@media (max-width: 1100px) { .ns-grid > .ns-scroll.ns-box { height: clamp(420px, 70vh, 700px); } }
+@media all { .ns-grid > .ns-scroll.ns-box { height: clamp(420px, 70vh, 700px); } }
 
 /* Attendance: two cards side by side (People who did not come on the left, Host did not come on the right); one under the other on a narrower screen */
 .page-body.fill > .ns-cols { flex: 0 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
@@ -111,7 +111,7 @@
 .ns-cols > .ns-hosts-box .ns-host-list { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
 .ns-cols .ns-host { flex-wrap: wrap; }
 .ns-cols .ns-host > .row { width: 100%; }
-@media (max-width: 1100px) {
+@media all {
   .page-body.fill > .ns-cols { grid-template-columns: minmax(0, 1fr); }
   .ns-cols > .ns-grid { order: 2; }
   .ns-cols > .ns-hosts-box { order: 1; height: auto; }
@@ -126,12 +126,18 @@
 /* an empty list: one quiet centred line inside the card, no dashed box */
 .ns-box .ns-list > .empty, .ns-box .ns-list > .state { border: 0; background: none; border-radius: 0; margin: 0; padding: 56px 24px; min-height: 0; text-align: center; color: var(--muted); }
 
-/* tablet and phone: one list at a time (People / Hosts switch), each with a comfortable height, its own scroll and its own pager */
+/* every screen size: one list at a time (People / Hosts switch), each with a comfortable height, its own scroll and its own pager */
 .ns-switch { display: none; }
-@media (max-width: 1100px) {
+@media all {
   .ns-switch { display: block; flex: none; }
+  .ns-switch .segmented { width: fit-content; max-width: 100%; }
+  .ns-switch .segmented > * { flex: 0 0 auto; justify-content: center; min-width: 120px; }
+}
+@media (max-width: 700px) {
   .ns-switch .segmented { width: 100%; }
-  .ns-switch .segmented > * { flex: 1 1 0; justify-content: center; }
+  .ns-switch .segmented > * { flex: 1 1 0; min-width: 0; }
+}
+@media all {
   .ns-cols[data-pane='people'] > .ns-hosts-box { display: none; }
   .ns-cols[data-pane='hosts'] > .ns-grid { display: none; }
   .ns-cols > .ns-grid, .ns-cols > .ns-hosts-box { order: 1; }
@@ -141,19 +147,10 @@
 
 /* tablet and phone: the open list (People or Hosts) fills the space under the filters, so its footer (the record count, Previous, Page, Next)
    sits at the bottom of the screen and the records scroll inside the card. On a very short screen the card keeps a minimum height and the page scrolls. */
-@media (max-width: 1100px) {
-  .page-body.fill > .ns-cols { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .ns-cols > .ns-grid, .ns-cols > .ns-hosts-box { flex: 1 1 auto; height: auto; max-height: none; min-height: 440px; }
+@media all {
+  .page-body.fill > .ns-cols { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; width: 100%; }
+  .ns-cols > .ns-grid, .ns-cols > .ns-hosts-box { flex: 1 1 auto; width: 100%; height: auto; max-height: none; min-height: 440px; }
   .ns-cols > .ns-grid { display: flex; flex-direction: column; }
   .ns-cols > .ns-grid > .ns-scroll.ns-box { flex: 1 1 auto; height: auto; max-height: none; min-height: 0; }
 }
 
-/* Desktop: the two cards fill the space under the filters, all the way down, like the Reports page (they had a fixed height, which left an empty band
-   under them on a tall window). Each card keeps its own scroll and its footer sits at the bottom; on a very short window the page scrolls instead. */
-@media (min-width: 1101px) {
-  .page-body.fill:has(> .ns-cols) { overflow-y: auto; }
-  .page-body.fill > .ns-cols { flex: 1 1 auto; min-height: 340px; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
-  .ns-cols > .ns-grid { display: flex; flex-direction: column; min-height: 0; }
-  .ns-cols > .ns-grid > .ns-scroll.ns-box { flex: 1 1 auto; height: auto; max-height: none; min-height: 0; }
-  .ns-cols > .ns-hosts-box { height: auto; min-height: 0; }
-}
