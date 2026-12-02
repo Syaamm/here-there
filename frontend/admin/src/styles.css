@@ -46,7 +46,7 @@
   color-scheme: light;
 }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--fs-md); line-height: 1.5; -webkit-font-smoothing: antialiased; }
 h1 { font-family: var(--display); font-size: var(--fs-3xl); line-height: 1.12; margin: 0; font-weight: 700; letter-spacing: -0.03em; }
@@ -1237,6 +1237,8 @@ input, textarea { text-overflow: ellipsis; }
 @media (min-width: 701px) {
   .toolbar.month-bar { display: flex; flex-wrap: wrap; }
   .toolbar.month-bar > :last-child { grid-column: auto; }
+  /* a fixed-width month name, so the arrows stay put whatever the month (May, September 2026...) */
+  .toolbar.month-bar > strong { flex: none; width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* ---------------------------------------------------------------- QA fixes (30 Nov 2026) */

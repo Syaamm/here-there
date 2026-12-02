@@ -18,6 +18,9 @@
 .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav { position: relative; }
 .side { overflow-x: hidden; }
+/* the sidebar's sections never squeeze into each other (the folded logo + fold button spilled onto Dashboard); a short window scrolls the sidebar instead */
+.side > * { flex-shrink: 0; }
+.side-top { flex-shrink: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .shell { transition: grid-template-columns 0.24s cubic-bezier(0.22, 0.61, 0.36, 1); }
@@ -26,15 +29,17 @@
 @media (min-width: 901px) {
   .shell.collapsed { grid-template-columns: 76px minmax(0, 1fr); }
   .shell.collapsed .side { padding: 24px 12px 16px; }
-  .shell.collapsed .side-top { flex-direction: column; gap: 12px; }
+  .shell.collapsed .side-top { flex-direction: column; justify-content: flex-start; gap: 12px; flex: none; height: auto; min-height: 78px; } /* logo mark (30) + gap (12) + fold button (36): always room for both, so the button never lands on Dashboard */
+  .shell.collapsed .side-top .brand { flex: none; height: 30px; }
   .shell.collapsed .brand { padding: 0; }
   .shell.collapsed .brand-logo, .shell.collapsed .brand-sub, .shell.collapsed .side-search, .shell.collapsed .nav-label,
   .shell.collapsed .side-user .info { display: none; }
   .shell.collapsed .brand-mark { display: block; }
   .shell.collapsed .nav-group { height: 1px; margin: 12px 12px; padding: 0; overflow: hidden; font-size: 0; line-height: 0; background: #2a4d43; color: transparent; }
   .shell.collapsed .side nav > div:first-child .nav-group { display: none; }
-  .shell.collapsed .nav { justify-content: center; gap: 0; padding: 0; width: 44px; min-height: 42px; margin: 0 auto; }
-  .shell.collapsed .nav .badge { position: absolute; top: 2px; right: 0; min-width: 18px; padding: 0 4px; font-size: var(--fs-xs); line-height: 16px; margin: 0; }
+  .shell.collapsed .nav { justify-content: center; gap: 0; padding: 0; width: 44px; height: 42px; min-height: 42px; flex: none; margin: 2px auto; box-sizing: border-box; }
+  .shell.collapsed .side nav, .shell.collapsed .side nav > div { flex: none; }
+  .shell.collapsed .nav .badge { position: absolute; top: -3px; right: -5px; min-width: 18px; padding: 0 4px; font-size: var(--fs-xs); line-height: 16px; margin: 0; }
   .shell.collapsed .side-user { justify-content: center; padding: 4px 0; }
   .nav .icon { flex: none; }
 }

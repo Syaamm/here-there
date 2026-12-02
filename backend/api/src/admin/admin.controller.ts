@@ -303,7 +303,8 @@ export class AdminController {
     // every report about them, whatever became of it: them, a message they sent, an activity or a trip they host
     const reportedMessages = await this.prisma.report.findMany({ where: { targetType: 'message' }, select: { targetId: true } });
     const theirMessages = reportedMessages.length ? await this.prisma.message.findMany({ where: { senderId: id, id: { in: reportedMessages.map((m) => m.targetId) } }, select: { id: true } }) : [];
-    const againstThem = { OR: [{ targetType: 'user', targetId: id }, { targetType: 'message', targetId: { in: theirMessages.map((m) => m.id) } }, { targetType: 'activity', targetId: { in: acts.map((a) => a.id) } }, { targetType: 'trip', targetId: { in: trips.map((t) => t.id) } }] };
+    // same rule as the Reports page: "host did not come" reports belong to Attendance and are not listed (or counted) here, so this number matches what "Reports against" opens
+    const againstThem = { category: { not: 'host_no_show' }, OR: [{ targetType: 'user', targetId: id }, { targetType: 'message', targetId: { in: theirMessages.map((m) => m.id) } }, { targetType: 'activity', targetId: { in: acts.map((a) => a.id) } }, { targetType: 'trip', targetId: { in: trips.map((t) => t.id) } }] };
     const reportsTotal = await this.prisma.report.count({ where: againstThem });
     const reports = await this.prisma.report.findMany({
       where: againstThem,
