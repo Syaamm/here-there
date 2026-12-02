@@ -148,6 +148,11 @@ export function AppealsPage({ me, openUser }: { me: Session; openUser?: (id: str
             <PageBar page={first.data?.page ?? 1} pages={first.data?.pages ?? 1} total={first.data?.total ?? items.length} noun={['appeal', 'appeals']} onPage={setPageNo} busy={first.loading} />
           </section>
           <section className="split-detail" aria-label="Appeal">
+            {/* small screens only (responsive.css): back to the list of appeals */}
+            <button className="btn small split-back" onClick={() => (setPane('list'), setSel(null))}>
+              <Icon name="back" />
+              All appeals
+            </button>
             {selected && (
               <div className="detail-scroll" key={selected.id}>
                 <div className="stack" style={{ gap: 8 }}>

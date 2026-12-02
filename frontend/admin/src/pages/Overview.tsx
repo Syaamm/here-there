@@ -5,6 +5,19 @@ import { TrendChart } from '../trend';
 import { RangeCalendar } from '../RangeCalendar';
 import { cap, Chip, CountUp, ErrorBanner, Icon, Loading, Page, RefreshButton, Segmented, useLoad, useRefresh } from '../ui';
 
+/** True when the dashboard is narrow (1100px or less) or held upright: the layout where the chart comes first and the days filter sits in its card. */
+const NARROW = '(max-width: 1100px), (orientation: portrait)';
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => (typeof window !== 'undefined' && !!window.matchMedia ? window.matchMedia(NARROW).matches : false));
+  useEffect(() => {
+    const m = window.matchMedia(NARROW);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
 type Overview = {
   users: number;
   pendingVerifications: number;
@@ -85,6 +98,7 @@ function leftOf(r: Report, now: number) {
 export function OverviewPage({ go, openReport, canReports = true }: { go: (p: string) => void; openReport?: (id: string) => void; /** this account may open the report queue (staff without the Reports permission cannot, so it is not asked for) */ canReports?: boolean }) {
   const [range, setRange] = useState<RangeId>('month');
   const segRef = useRef<HTMLSpanElement>(null);
+  const narrow = useNarrow();
   const [picking, setPicking] = useState(false);
   const [custom, setCustom] = useState(() => rangeDays('today', { from: '', to: '' }));
   const span = rangeDays(range, custom);
@@ -132,35 +146,42 @@ export function OverviewPage({ go, openReport, canReports = true }: { go: (p: st
   const cats = all.length > CATEGORY_ROWS + 1 ? [...all.slice(0, CATEGORY_ROWS), { category: 'other', count: sum(all.slice(CATEGORY_ROWS).map((c) => c.count)) }] : all;
   const catMax = Math.max(1, ...cats.map((c) => c.count));
 
+  // the days filter (Today / This month / Custom + its calendar), placed by the layout: top of the page when wide, in the Activity card when narrow or upright
+  const controls = (
+    <>
+      <span
+        ref={segRef}
+        className="ov-seg"
+        onClickCapture={(e) => {
+          // Custom opens the calendar every time it is pressed, also when it is already the chosen one
+          if ((e.target as HTMLElement).closest('button')?.textContent?.trim().startsWith('Custom')) setPicking(true);
+        }}
+      >
+        <Segmented label="Days shown" value={range} onChange={(r) => (setRange(r), r !== 'custom' && setPicking(false))} options={RANGES.map((r) => ({ id: r.id, label: r.label }))} />
+      </span>
+      {picking && (
+        <RangeCalendar
+          anchor={segRef.current}
+          from={custom.from}
+          to={custom.to}
+          onClose={() => setPicking(false)}
+          onPick={(from, to) => {
+            setCustom({ from, to });
+            setRange('custom');
+            setPicking(false);
+          }}
+        />
+      )}
+    </>
+  );
+
   return (
     <Page
       title="Dashboard"
       actions={
-        // the days apply to the whole dashboard (the chart and the report categories), so they sit at the top of the page
+        // wide screen: the days sit at the top of the page (they set the chart and the report categories); narrow or upright: they are in the Activity card
         <div className="ov-controls">
-          <span
-            ref={segRef}
-            className="ov-seg"
-            onClickCapture={(e) => {
-              // Custom opens the calendar every time it is pressed, also when it is already the chosen one
-              if ((e.target as HTMLElement).closest('button')?.textContent?.trim().startsWith('Custom')) setPicking(true);
-            }}
-          >
-            <Segmented label="Days shown" value={range} onChange={(r) => (setRange(r), r !== 'custom' && setPicking(false))} options={RANGES.map((r) => ({ id: r.id, label: r.label }))} />
-          </span>
-          {picking && (
-            <RangeCalendar
-              anchor={segRef.current}
-              from={custom.from}
-              to={custom.to}
-              onClose={() => setPicking(false)}
-              onPick={(from, to) => {
-                setCustom({ from, to });
-                setRange('custom');
-                setPicking(false);
-              }}
-            />
-          )}
+          {!narrow && controls}
           <RefreshButton r={refresh} />
         </div>
       }
@@ -208,7 +229,21 @@ export function OverviewPage({ go, openReport, canReports = true }: { go: (p: st
             </div>
 
             <section className="card" aria-labelledby="ov-trend">
-              <CardHead id="ov-trend" title="Activity" right={<span className="ov-dates">{fullRange(span)}</span>} />
+              {/* the days filter lives here: it sets the chart (and the report categories below it); the Reports and Verification tiles are always live */}
+              <CardHead
+                id="ov-trend"
+                title="Activity"
+                right={
+                  narrow ? (
+                    <div className="ov-controls">
+                      <span className="ov-dates">{fullRange(span)}</span>
+                      {controls}
+                    </div>
+                  ) : (
+                    <span className="ov-dates">{fullRange(span)}</span>
+                  )
+                }
+              />
               {s ? (
                 <TrendChart
                   title={`Activity, ${rangeWords(range, span)}`}

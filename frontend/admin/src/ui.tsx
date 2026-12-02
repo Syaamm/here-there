@@ -255,7 +255,7 @@ export function DialogHost() {
 
   if (!ask) return null;
   return (
-    <dialog ref={ref} className="dialog" onCancel={(e) => (e.preventDefault(), close(null))} aria-labelledby="dlg-title" {...backdrop}>
+    <dialog ref={ref} className={ask.noText ? "dialog compact" : "dialog"} onCancel={(e) => (e.preventDefault(), close(null))} aria-labelledby="dlg-title" {...backdrop}>
       {/* the label defaults to "Reason" (it is kept in the audit log either way) */}
       <form
         onSubmit={(e) => {
@@ -291,7 +291,7 @@ export function DialogHost() {
         {!ask.noText && (
           <label>
             {ask.label}
-            <textarea autoFocus required={ask.required} rows={3} value={value} onChange={(e) => setValue(e.target.value)} maxLength={500} />
+            <textarea autoFocus required={ask.required} rows={2} value={value} onChange={(e) => setValue(e.target.value)} maxLength={500} />
           </label>
         )}
         <div className="row end">
@@ -816,6 +816,8 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
  */
 export function usePaneHistory(pane: 'list' | 'detail', setPane: (p: 'list' | 'detail') => void, enabled = true, onBack?: () => void) {
   const pushed = useRef(false);
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
   const narrow = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1000px)').matches;
   useEffect(() => {
     if (!enabled) return;
@@ -827,10 +829,16 @@ export function usePaneHistory(pane: 'list' | 'detail', setPane: (p: 'list' | 'd
         /* history unavailable: the pane just stays until another item is chosen */
       }
     } else if (pane === 'list' && pushed.current) {
-      // the list came back some other way (an item removed, a filter): drop the extra history step
+      // the list came back some other way (a "back to the list" button, an item removed, a filter): drop the extra history step.
+      // The entry we land on still carries the opened item in its address (it was written there before the step was added), so once
+      // the browser has moved, let the item go there too: otherwise a reload would open that item again.
       pushed.current = false;
       try {
-        if (window.history.state?.htPane) window.history.back();
+        if (window.history.state?.htPane) {
+          const landed = () => (window.removeEventListener('popstate', landed), onBackRef.current?.());
+          window.addEventListener('popstate', landed);
+          window.history.back();
+        }
       } catch {
         /* nothing to undo */
       }

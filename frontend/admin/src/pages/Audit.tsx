@@ -354,6 +354,7 @@ export function AuditPage({ openReport }: { openReport?: (id: string) => void })
         {picking && (
           <RangeCalendar
             anchor={rangeRef.current}
+            closeOnAnchor
             from={fromDay || new Date().toISOString().slice(0, 10)}
             to={toDay || new Date().toISOString().slice(0, 10)}
             onClose={() => {

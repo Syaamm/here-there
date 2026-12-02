@@ -88,9 +88,12 @@ export function StaffPage({ me }: { me: Session }) {
                         <span className="muted small">Nothing</span>
                       ) : (
                         <div className="row wrap" style={{ gap: 4 }}>
-                          {PERMISSIONS.filter((p) => m.permissions.includes(p.id)).map((p) => (
-                            <Chip key={p.id} value={p.label} tone="ok" />
-                          ))}
+                          {/* the four areas: hidden on a small or upright screen (responsive.css), where only the "x of y actions" chip stays */}
+                          <span className="staff-areas">
+                            {PERMISSIONS.filter((p) => m.permissions.includes(p.id)).map((p) => (
+                              <Chip key={p.id} value={p.label} tone="ok" />
+                            ))}
+                          </span>
                           {ACTIONS.filter((a) => m.permissions.includes(a.id)).length > 0 && <Chip value={`${ACTIONS.filter((a) => m.permissions.includes(a.id)).length} of ${ACTIONS.length} actions`} tone="line" />}
                         </div>
                       )}

@@ -7,7 +7,9 @@ import { askText, Chip, urlParam, Empty, ErrorBanner, Loading, Page, PageBar, Fi
 type A = { createdAt: string; id: string; title: string; status: string; category: string; city: string; venueName: string; startsAt: string; endsAt: string; capacity: number; joinPolicy: string; going: number; waiting: number; host: { id: string; displayName?: string } };
 type T = { createdAt: string; id: string; title: string; status: string; destination: string; originCity: string; travelStyle: string; dateStart: string; dateEnd: string; budgetMin: number; budgetMax: number; budgetCurrency: string; maxCapacity: number; approvalMode: string; members: number; waiting: number; host: { id: string; displayName?: string } };
 
-const STATUSES = [['published', 'Published'], ['cancelled', 'Cancelled'], ['completed', 'Completed']];
+// the status filter: Confirmed (enough people going) and Full are their own choices, so Published means open with room and not yet confirmed; trips also have Planning
+const STATUSES: [string, string][] = [['published', 'Published'], ['confirmed', 'Confirmed'], ['full', 'Full'], ['cancelled', 'Cancelled'], ['completed', 'Completed']];
+const TRIP_STATUSES: [string, string][] = [['published', 'Published'], ['planning', 'Planning'], ['confirmed', 'Confirmed'], ['full', 'Full'], ['cancelled', 'Cancelled'], ['completed', 'Completed']];
 const words = (v?: string | null) => (v ?? '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const money = (cur: string | undefined, n: number | undefined) => `${cur === 'EUR' ? '€' : (cur ?? '') + ' '}${(n ?? 0).toLocaleString('en-GB')}`;
@@ -176,7 +178,7 @@ export function ContentPage({ me }: { me: Session }) {
         />
         <Select aria-label="Status" value={status} onChange={setStatus}>
           <option value="">All</option>
-          {STATUSES.map(([id, name]) => (
+          {(tab === 'trips' ? TRIP_STATUSES : STATUSES).map(([id, name]) => (
             <option key={id} value={id}>
               {name}
             </option>
