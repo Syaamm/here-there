@@ -7,7 +7,7 @@ import { post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { currentLang, useT } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
-
+
 import { sc, sp } from '@/lib/scale';
 /** Your data: a copy of it, correcting it, and deleting the account. */
 export default function MyData() {
@@ -52,7 +52,7 @@ export default function MyData() {
       <Txt variant="label">{t('Delete your account')}</Txt>
       <Card style={{ padding: sp(14), borderRadius: sc(18), gap: sp(10) }}>
         <Txt variant="small">{t('This erases your name, photo, bio, email, messages and identity details, and cannot be undone.')}</Txt>
-        <Btn title={t('Delete my account…')} variant="danger" onPress={() => go('/delete-account')} />
+        <Btn title={t('Delete my account')} variant="danger" onPress={() => go('/delete-account')} />
       </Card>
     </Screen>
   );

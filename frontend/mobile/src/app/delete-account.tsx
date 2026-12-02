@@ -9,10 +9,10 @@ import { useT } from '@/lib/i18n';
 
 import { sc, sp } from '@/lib/scale';
 const WHAT: string[] = [
-  'Plans and trips you host are cancelled if they have not finished, the people in them are told, and then they are erased.',
+  'Plans and trips you host that have not finished are cancelled, and the people in them are told.',
   'You leave the plans and trips you have joined, and your requests are withdrawn.',
-  'Your account is erased completely: name, photo, bio, email, phone number, favourites, who you follow and block, your messages and your identity details.',
-  'Safety reports you sent or that are about you are erased too. Only a note that an account was deleted is kept, with no personal details.',
+  'Your name, photo, bio, email, phone number, favourites, who you follow and block, your messages and your identity details are erased.',
+  'Safety reports about you, and any message someone reported, can be kept so the moderators can finish their work.',
   'You can sign up again with the same email later. It will be a brand new account.',
 ];
 
