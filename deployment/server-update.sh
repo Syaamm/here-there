@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Updates the live server to the latest main and restarts the API. Run on the server (GitHub Actions calls it over SSH,
+# Updates the live server to the latest deploy branch and restarts the API. Run on the server (GitHub Actions calls it over SSH,
 # see .github/workflows/deploy.yml). Never reads backend/api/.env. Stops at the first failure, leaving the running API as it was.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "=== Code: latest main"
-git fetch --quiet origin main
-git checkout --quiet main
-git merge --ff-only origin/main
+echo "=== Code: latest deploy branch"
+git fetch --quiet origin deploy
+git checkout --quiet deploy
+git merge --ff-only origin/deploy
 git log --oneline -1
 
 echo "=== Packages"
