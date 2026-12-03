@@ -1,7 +1,7 @@
 # Data Protection Impact Assessment (DRAFT)
 
 **Product:** HERE & THERE (one account, two modes: HERE = activities in the next hours; THERE = trips and travel buddies)
-**Controller:** [COMPANY NAME, ADDRESS] **DPO / contact:** [EMAIL]
+**Controller:** LAMIS TECHNOLOGIES EURL (trading as LAMIS), Hydra, Algiers, 16035, Algeria **DPO / contact:** privacy@getlamis.com
 **Prepared:** 2026-10-26, from the code. **Status:** draft for the DPO to complete, score and sign. Not legal advice. Items marked **[CONFIRM]** need a human decision.
 
 ## 1. Why a DPIA

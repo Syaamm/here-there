@@ -32,7 +32,7 @@
   },
   "submit": {
     "preview-testflight": { "ios": { "ascAppId": "6831583130" } },
-    "development-testflight": { "ios": { "ascAppId": "6831443822" } },
+    "development-testflight": { "ios": { "ascAppId": "6831583130" } },
     "production-testflight": { "ios": { "ascAppId": "6831583130" } }
   }
 }

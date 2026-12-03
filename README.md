@@ -13,20 +13,21 @@ Only verified adults can create, join or chat. Browsing needs no verification.
 | Folder | What it is |
 |---|---|
 | `backend/api` | The backend: NestJS 12, Prisma 6 (PostgreSQL), zod, JWT, WebSocket live updates. Tests use `node:test`. |
-| `frontend/mobile` | The app for iOS, Android and web: Expo SDK 58 (React Native), expo-router. HERE and THERE are two modes of the same app. |
-| `frontend/admin` | The staff console: Vite and React. Reports, identity checks, users, appeals, no-shows, audit log, overview dashboard. |
-| `deployment/` | Everything for putting it on a server: `DEPLOY.md` (the step-by-step guide), `FOR_DEPLOYMENT.md` (settings, keys, limits, checklist) and the build and deploy scripts. |
+| `frontend/mobile` | The phone app for iOS and Android: Expo SDK 58 (React Native 0.88), expo-router. HERE and THERE are two modes of the same app. It needs **Android 7.0 or newer** and **iOS 16.4 or newer** (iPhone 8 and later); these are the Expo and React Native defaults, nothing in the project overrides them. The website does not serve the app; the browser preview (`w` in Expo) is for development only. |
+| `frontend/admin` | The staff console: Vite and React, served at `/admin/`. Sections: Dashboard, Reports and Appeals, Verification, Users, Content, Attendance (no-shows), Staff, Settings (two-step sign-in, Integrations for email, SMS and identity checks, categories, limits) and Audit log. |
+| `frontend/landing` | The public website pages served at `/`: landing page, privacy policy, terms, data safety, account deletion, refund policy, disclaimer and contact. Plain HTML, no build step. |
+| `deployment/` | Everything for putting it on a server: `DEPLOY.md` (the step-by-step guide), `BUILDS.md` (phone builds and updates), `FOR_DEPLOYMENT.md` (settings, keys, limits, checklist; private) and the build and deploy scripts. |
 | `handover/` | Notes for whoever takes the project over: the project hand-over, `WORKFLOW.md` (how the app works end to end) and the dated client progress reports. |
 | `docs/` | Load-test notes, the Postgres move and the compliance drafts (see below). |
 | `backend/api/docs/` | The generated API documentation. |
 
-The code lives in `backend` and `frontend`; the other folders are documents and scripts. `build/` (made by `npm run build:web`) is the built website the API serves.
+The code lives in `backend` and `frontend`; the other folders are documents and scripts. `build/` (made by `npm run build:web`) is the built website (landing pages and admin console) the API serves.
 
 ## Run it on your own computer (for anyone who gets the project from GitHub)
 
 Windows PowerShell shown; macOS and Linux use the same commands (copy the file with `cp` instead of `Copy-Item`). Do each step in order.
 
-**1. Install these once:** [Node.js](https://nodejs.org) 24 or newer (it includes npm), [Git](https://git-scm.com) and [PostgreSQL](https://www.postgresql.org/download/) 16 or newer (remember the password you set for the `postgres` user). For the app on a phone, also install **Expo Go** from the App Store or Play Store.
+**1. Install these once:** [Node.js](https://nodejs.org) 24.7 or newer (it includes npm; older versions fail because password hashing uses Node's built-in Argon2), [Git](https://git-scm.com) and [PostgreSQL](https://www.postgresql.org/download/) 16 or newer (remember the password you set for the `postgres` user). For the app on a phone, also install **Expo Go** from the App Store or Play Store.
 
 **2. Get the code and install it:**
 
@@ -89,25 +90,17 @@ pm2 save
 pm2 logs herethere    # read errors, for example push settings
 ```
 
-The API then serves the landing page at `/`, the admin console at `/admin/`, the API at `/v1` and live updates at `/v1/live`, all on port 3000 behind nginx. Run one API process only.
+The API then serves the landing page at `/`, the admin console at `/admin/`, the API at `/v1`, live updates at `/v1/live` and shared-link pages at `/a/<id>` and `/t/<id>`, all on port 3000 behind nginx. Run one API process only.
 
 **Tests and docs** (in `backend/api`): `npm test`, `npm run docs`. **Phone builds and over-the-air updates:** `deployment/BUILDS.md` (raise `"version"` in `frontend/mobile/package.json` before every build).
 
-## Get it running
+## After you change the database schema
 
-You need Node.js (the project was built with version 24) and npm. Run `npm install` once in the repository root; `backend/api`, `frontend/mobile` and `frontend/admin` are npm workspaces.
+After you change `backend/api/prisma/schema.prisma`, stop the API, run `npm run db:push` and `npm run build` in `backend/api`, and start the API again. `npm run deploy` does this on a server. Every setting in `.env` is explained in `backend/api/.env.example` (and, for going live, in `deployment/FOR_DEPLOYMENT.md`).
 
-1. **Settings.** In `backend/api`, copy `.env.example` to `.env` and fill it in (at least `DATABASE_URL`, `JWT_SECRET`). Every setting is explained in `deployment/FOR_DEPLOYMENT.md`. Never commit `.env`.
-2. **Database.** In `backend/api`: `npm run db:push` (creates the tables in the PostgreSQL database named in `DATABASE_URL`; create the empty database first). Optionally `npm run seed` for the first staff account.
-3. **API.** In `backend/api`: `npm run build`, then `npm start`. It listens on port 3000.
-4. **App.** In `frontend/mobile`: `npm start` (Expo on port 8082). Scan the QR code with Expo Go, or press `w` for the browser version. See `frontend/mobile/README.md` for phones, tunnels and builds.
-5. **Admin console.** In `frontend/admin`: `npm run dev` (port 5173).
+## Sample data
 
-After you change `prisma/schema.prisma`, stop the API, run `npm run db:push`, rebuild, and start the API again.
-
-### Sample data
-
-`npm run demo:feed`, `demo:there`, `demo:chat`, `demo:waitlist`, `demo:reliability` and the other `demo:*` scripts in `backend/api` fill the *development* database with sample accounts and plans for trying one feature. They never touch a live server.
+`npm run seed` creates the first admin and the demo people (`sofia@demo.local` / `demo-password-1`). `npm run demo:feed`, `demo:there`, `demo:chat`, `demo:waitlist`, `demo:reliability` and the other `demo:*` scripts in `backend/api` fill the *development* database with sample plans for trying one feature. They never touch a live server.
 
 ## Deploying (from git)
 
@@ -120,7 +113,7 @@ npm run deploy
 npm start -w @here-there/api
 ```
 
-`npm run deploy` builds everything (the database client, the API, and the website: the landing page and the admin console), creates the database tables, and adds the first admin and sample data only if the database is empty. The API serves the website itself: the landing page at `/`, the admin console at `/admin/`, the API at `/v1`. Point your web server at the API's port and it is all live at the server's own address, on any domain, with no files to copy. A real launch needs more (keys, real providers): `deployment/FOR_DEPLOYMENT.md`.
+`npm run deploy` builds everything (the database client, the API, and the website: the landing page and the admin console), creates the database tables, and adds the first admin and sample data only if the database is empty. The API serves the website itself: the landing page at `/`, the admin console at `/admin/`, the API at `/v1`. Point your web server at the API's port and it is all live at the server's own address, on any domain, with no files to copy. A real launch needs more (keys, real providers): `deployment/FOR_DEPLOYMENT.md`. Email, SMS and identity checks are chosen in the admin console under **Settings > Integrations**, not in `.env`: on first start it fills the page with Test mode (code `123456`) for email and SMS and **Manual Review** for identity checks, where staff approve applicants under Verification > Waiting. `.env` is the fallback when no integration is switched on.
 
 ## Place search (where an activity happens)
 
@@ -138,7 +131,7 @@ cd backend/api
 npm test
 ```
 
-This builds the project and runs every test file (340 tests at the last full run, 9 November 2026). The full suite takes about two minutes on a laptop, so run it in the background and send its output to a file. Run a single file with `node --test dist/test/<name>.test.js`. Each test file gets its own throwaway PostgreSQL schema (`test_<name>`, in the database named by `TEST_DATABASE_URL`, or `DATABASE_URL` if that is not set) and drops it when done, so files can run side by side and your data is never touched. Do not run two full suites at the same time.
+This builds the project and runs every test file (about 370 test cases are written in the test files, counted on 3 December 2026; the last full run, on 9 November 2026, had 340, so the number is not re-confirmed). The full suite takes about two minutes on a laptop, so run it in the background and send its output to a file. Run a single file with `node --test dist/test/<name>.test.js`. Each test file gets its own throwaway PostgreSQL schema (`test_<name>`, in the database named by `TEST_DATABASE_URL`, or `DATABASE_URL` if that is not set) and drops it when done, so files can run side by side and your data is never touched. Do not run two full suites at the same time.
 
 Type-check the other apps with `npx tsc --noEmit` inside `frontend/mobile` or `frontend/admin`.
 
@@ -156,7 +149,7 @@ When you add or change a route, a field or an error code, update `src/docs/route
 
 | File | Read it for |
 |---|---|
-| `deployment/BUILDS.md` | Phone builds (Main and Dev apps), GitHub Actions, TestFlight and over-the-air updates, Firebase push files. |
+| `deployment/BUILDS.md` | Phone builds (one app id for every profile), GitHub Actions, TestFlight and over-the-air updates, Firebase push files, Sign in with Apple and Google. |
 | `deployment/FOR_DEPLOYMENT.md` | Everything needed to go live: settings, keys, outside services, limits, what will not survive many users, a final checklist. |
 | `docs/DESIGN.md` | The Figma design in the app: where the design is (a PDF export), which design page is which screen and file, the rules followed, what was left out and what is still unfinished (parts of THERE). |
 | `docs/LOAD_TEST.md` | The load test: how to seed a throw-away database and run thousands of simulated phones against a test server, and the first results (2 Nov 2026). |
@@ -171,4 +164,4 @@ Some of these files are kept private and are listed in `.gitignore`.
 
 It is a solid prototype for a pilot (one district, hundreds of people). Load tests (`docs/LOAD_TEST.md`): chat with 2,000 simulated phones passed (2 Nov 2026); the full app at 5,000 phones on one laptop slowed down (3 Nov 2026), so launch needs several API processes. Before thousands of users it needs Postgres, a shared store such as Redis for live connections and rate limits, more than one API server, cloud storage for photos, real push notifications and a real identity provider. The order of that work is in `deployment/FOR_DEPLOYMENT.md`.
 
-Outside services that are still simulated in development: email and SMS sending, the identity provider (Persona works in its sandbox, iDenfy is built but untried with real keys), map keys (the Android map key is an EAS variable; Google Places for place search is a server `.env` line), phone push (built on Firebase, not yet proven on a real phone), and Apple and Google sign-in.
+Outside services that are still simulated in development: email and SMS sending, the identity provider (Manual Review by staff is the default; Persona works in its sandbox, iDenfy is built but untried with real keys), map keys (the Android map key is an EAS variable; Google Places for place search is a server `.env` line), and phone push (built on Firebase; the live server has the Firebase key, and Settings > "Send a test push" in the app shows the project). "Continue with Apple / Google" is built and is switched on by the `APPLE_CLIENT_IDS` and `GOOGLE_CLIENT_IDS` lines on the server plus matching EAS variables (`deployment/BUILDS.md`); without them the buttons are hidden.
