@@ -2,7 +2,7 @@
 
 *Fill in every [PLACEHOLDER] and have a lawyer review this before it is shown to people.*
 
-**Last updated:** [DATE] · **Operator:** [COMPANY NAME, ADDRESS] · **Contact:** [EMAIL]
+**Last updated:** [DATE] · **Operator:** LAMIS TECHNOLOGIES EURL (trading as LAMIS), Hydra, Algiers, 16035, Algeria · **Contact:** legal@getlamis.com
 
 ## 1. What HERE & THERE is
 A way to find and organise small in-person plans (HERE) and to find people to travel with (THERE). We are a platform. We do not run the plans or trips, we are not a travel agent or tour operator, and we do not take payments between members.
@@ -32,7 +32,7 @@ To describe the plan honestly, keep it in a public place, tell people if it chan
 You keep your rights to what you write and upload. You allow us to show it to other members as part of the service. You promise you may share it and that it follows these rules. We can remove content that breaks the rules.
 
 ## 8. Reports and what we may do
-If you break these rules we may warn you, remove content, suspend your account for a time, or end it. A decision to end an account or refuse verification can be reviewed: write to [EMAIL] and a person will look at it. **[CONFIRM the review process and promised response time]**
+If you break these rules we may warn you, remove content, suspend your account for a time, or end it. A decision to end an account or refuse verification can be reviewed: write to legal@getlamis.com and a person will look at it. **[CONFIRM the review process and promised response time]**
 
 ## 9. Your data and deleting your account
 How we use your data is in the Privacy notice. You can download your data and delete your account in the app at any time. If you delete it, plans you host that have not finished are cancelled and the people in them are told.

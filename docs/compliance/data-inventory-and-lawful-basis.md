@@ -1,6 +1,6 @@
 # Data inventory and lawful basis (DRAFT)
 
-Written from the code on 2026-10-26. The "proposed basis" column is a starting point for the lawyer/DPO, not a conclusion **[CONFIRM]**. Controller: **[COMPANY NAME, ADDRESS]**. DPO / privacy contact: **[EMAIL]**.
+Written from the code on 2026-10-26. The "proposed basis" column is a starting point for the lawyer/DPO, not a conclusion **[CONFIRM]**. Controller: **LAMIS TECHNOLOGIES EURL (trading as LAMIS), Hydra, Algiers, 16035, Algeria**. DPO / privacy contact: **privacy@getlamis.com**.
 
 | Data | Where it comes from | Why we hold it | Proposed basis | Who can see it | Kept for |
 |---|---|---|---|---|---|
