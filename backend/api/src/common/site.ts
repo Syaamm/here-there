@@ -28,6 +28,7 @@ export function siteHandlers(): RequestHandler[] | null {
 
   const files = express.static(dir, {
     index: ['index.html'],
+    extensions: ['html'], // the website's pages at clean addresses: /privacy-policy is privacy-policy.html
     fallthrough: true,
     setHeaders(res, file) {
       const name = path.basename(file);
@@ -39,6 +40,14 @@ export function siteHandlers(): RequestHandler[] | null {
     },
   });
 
+  // an old address with .html (links shared before, older app builds) moves for good to the clean one: /index.html to /
+  const cleanAddress = (req: Request, res: Response, next: NextFunction) => {
+    const m = /^\/([^/]+)\.html$/.exec(req.path);
+    if (!m || (req.method !== 'GET' && req.method !== 'HEAD') || !existsSync(path.join(dir, `${m[1]}.html`))) return next();
+    const q = req.originalUrl.indexOf('?');
+    res.redirect(301, (m[1] === 'index' ? '/' : `/${m[1]}`) + (q >= 0 ? req.originalUrl.slice(q) : ''));
+  };
+
   const serveFiles = (req: Request, res: Response, next: NextFunction) => (API_PATHS.test(req.path) || APP_PATH.test(req.path) ? next() : files(req, res, next));
 
   // an address that is a screen of the console rather than a file: send the page, and the console finds its screen
@@ -49,5 +58,5 @@ export function siteHandlers(): RequestHandler[] | null {
     res.set('Cache-Control', 'no-store').sendFile(path.join(dir, 'admin', 'index.html'));
   };
 
-  return [serveFiles, pages];
+  return [cleanAddress, serveFiles, pages];
 }

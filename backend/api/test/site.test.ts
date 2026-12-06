@@ -34,7 +34,13 @@ const page = async (p: string, init?: RequestInit) => {
 describe('the API serves the website it finds in build/site', () => {
   it('shows the landing page at / and the admin console at /admin/, however the visitor got there, and no web app at /app', async () => {
     assert.match((await page('/')).text, /THE LANDING PAGE/);
-    assert.match((await page('/privacy-policy.html')).text, /PRIVACY/);
+    assert.match((await page('/privacy-policy')).text, /PRIVACY/, 'the pages are at clean addresses');
+    // an old .html address moves for good to the clean one, keeping its query
+    for (const [from, to] of [['/privacy-policy.html', '/privacy-policy'], ['/privacy-policy.html?lang=it', '/privacy-policy?lang=it'], ['/index.html', '/']]) {
+      const r = await fetch(h.base + from, { redirect: 'manual' });
+      assert.equal(r.status, 301, from);
+      assert.equal(r.headers.get('location'), to, from);
+    }
     // there is no web version of the app: /app is a 404 even when an old build left a folder behind
     for (const p of ['/app', '/app/', '/app/activity/abc123']) {
       const r = await page(p, { headers: { accept: 'text/html' } });
