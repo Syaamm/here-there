@@ -1,5 +1,5 @@
 name: Deploy to server
-# Every merge (push) to the deploy branch updates the live server (getlamis.com): it connects over SSH and runs
+# Every merge (push) to the develop branch updates the live server (getlamis.com): it connects over SSH and runs
 # deployment/server-update.sh there. The server's key for this only allows that one script.
 # Repository secrets needed (Settings > Secrets and variables > Actions):
 #   DEPLOY_HOST     the server's address (IP or host name)
@@ -7,7 +7,7 @@ name: Deploy to server
 #   DEPLOY_SSH_KEY  the private key made for GitHub on the server (~/github-deploy-key)
 on:
   push:
-    branches: [deploy]
+    branches: [develop]
   workflow_dispatch:
 
 concurrency:
