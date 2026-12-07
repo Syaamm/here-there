@@ -1,0 +1,31 @@
+name: Deploy to server
+# Every merge (push) to the develop branch updates the live server (getlamis.com): it connects over SSH and runs
+# deployment/server-update.sh there. The server's key for this only allows that one script.
+# Repository secrets needed (Settings > Secrets and variables > Actions):
+#   DEPLOY_HOST     the server's address (IP or host name)
+#   DEPLOY_USER     the SSH user (ubuntu)
+#   DEPLOY_SSH_KEY  the private key made for GitHub on the server (~/github-deploy-key)
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false   # never stop a deploy half way; the next one waits
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Run the update on the server
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ServerAliveInterval=30 "$USER@$HOST" update

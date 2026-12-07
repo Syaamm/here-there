@@ -47,8 +47,12 @@ const allowed = (role: Role, perms: Permission[]) => {
     .filter((s) => !s.tabs || s.tabs.length > 0);
 };
 
-/** Where the console lives (`/admin/`, from vite.config's base). A page's address is that plus `section/tab`, e.g. `/admin/reports/appeals`. */
-const BASE = import.meta.env.BASE_URL;
+/**
+ * Where the console lives: `/admin/` (vite.config's base) on the main domain, or `/` on a console-only subdomain such as
+ * admin.getlamis.com, where nginx passes clean addresses to the console (deployment/nginx-getlamis.conf).
+ * A page's address is that plus `section/tab`, e.g. `/admin/reports/appeals` or `/reports/appeals`.
+ */
+const BASE = typeof window !== 'undefined' && !window.location.pathname.startsWith(import.meta.env.BASE_URL) ? '/' : import.meta.env.BASE_URL;
 // A section's first tab is its default (an address with no tab opens it), so its address is just `/admin/reports`, not `/admin/reports/reports`.
 const pagePath = (section: string, tab = '') => {
   const first = SECTIONS.find((s) => s.id === section)?.tabs?.[0]?.id;

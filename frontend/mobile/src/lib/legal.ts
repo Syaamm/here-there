@@ -9,7 +9,7 @@ const SITE = (process.env.EXPO_PUBLIC_SHARE_URL || API_URL).replace(/\/+$/, '');
 
 export type LegalPage = 'privacy-policy' | 'terms-and-conditions';
 
-export const legalUrl = (page: LegalPage) => `${SITE}/${page}.html`;
+export const legalUrl = (page: LegalPage) => `${SITE}/${page}`;
 
 /** Opens the page straight away (no extra question): it is our own site. */
 export function openLegal(page: LegalPage) {
