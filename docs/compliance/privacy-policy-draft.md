@@ -5,7 +5,7 @@
 **Last updated:** [DATE]
 
 ## Who we are
-HERE & THERE is run by **[COMPANY NAME]**, [ADDRESS] (the "controller"). Questions or requests: **[PRIVACY EMAIL]**. Our data protection officer: **[NAME / EMAIL, if one is required]**.
+HERE & THERE is run by **LAMIS TECHNOLOGIES EURL** (trading as LAMIS), Hydra, Algiers, 16035, Algeria (the "controller"). Questions or requests: **privacy@getlamis.com**. Our data protection officer: **[NAME / EMAIL, if one is required]**.
 
 ## What this app is
 HERE helps you find and host small plans happening in the next few hours. THERE helps you find people to travel with. You have one account for both.

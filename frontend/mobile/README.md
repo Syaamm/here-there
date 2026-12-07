@@ -31,42 +31,21 @@ verified from the admin console (`frontend/admin`).
 - iOS simulator needs a Mac (`npm run ios`). Windows users test iOS on a real iPhone with Expo Go
   or through an EAS build (below).
 
-## Installable builds (EAS Build, from any computer)
+## Installable builds (EAS Build)
 
-One-time setup (needs a free Expo account):
+The full, current guide is **`deployment/BUILDS.md`** (GitHub Actions workflow, credentials, TestFlight, over-the-air updates, Firebase push, Sign in with Apple and Google). In short:
 
-```
-npm install -g eas-cli      # or: npx eas-cli@latest <command>
-eas login
-cd frontend/mobile
-eas init                    # creates the project, writes the id into your account
-```
+- There is **one app**, `LAMIS`, id `io.herethere.app` (Android package and iOS bundle), for every build. Profiles in `eas.json`: `development` (dev client, Android APK), `preview` (internal test, Android APK), `production` (store), and `development-testflight`, `preview-testflight`, `production-testflight` for iPhone. Only one build can be installed on a phone at a time.
+- Minimum phone: **Android 7.0** and **iOS 16.4** (Expo SDK 58 / React Native 0.88 defaults; nothing in the project overrides them).
+- Before every build or over-the-air update, raise `"version"` in `package.json` (now `1.0.6`). Build numbers go up by themselves. A native change (new library, permission, icon, push setup, Expo SDK) also needs `runtimeVersion` raised in `app.config.ts` (now `'7'`).
+- Production builds set `APP_ENV=production`, which turns off the development-only network allowances (plain HTTP to a local server). All profiles point at `https://getlamis.com`.
 
-Then:
+## Still to do before the stores (checklist)
 
-| Goal | Command | Result |
-|---|---|---|
-| Android APK to install and test | `eas build -p android --profile preview` | `.apk` download link |
-| iOS test build (needs Apple Developer account) | `eas build -p ios --profile preview` | ad-hoc build for registered devices |
-| Play Store release | `eas build -p android --profile production` | `.aab` bundle |
-| App Store release | `eas build -p ios --profile production` | `.ipa`, then `eas submit -p ios` |
-
-Profiles live in `eas.json`. Production builds set `APP_ENV=production`, which turns off the
-development-only network allowances (plain HTTP to a local server).
-
-## Before the first real release (checklist)
-
-- [ ] Replace the placeholder app id `io.herethere.app` in `app.config.ts` (iOS bundle id and Android
-      package). Store listings are tied to it permanently.
-- [ ] Deploy the API on **HTTPS** with PostgreSQL and a real `JWT_SECRET`. Set `EXPO_PUBLIC_API_URL`
-      to it. Plain HTTP is blocked in production builds.
-- [ ] Google Maps keys for standalone builds: `GOOGLE_MAPS_ANDROID_KEY`, `GOOGLE_MAPS_IOS_KEY`
-      (restrict each to the app id). Expo Go works without them.
-- [ ] Real app icon, adaptive icon and splash (the files in `assets/` are Expo placeholders).
-- [ ] Apple Developer account (99 USD/year) and Google Play Console (25 USD one-time).
-- [ ] Privacy policy and terms URLs (both stores require them), data-safety / privacy-label answers.
-- [ ] A real identity-verification provider (Persona is built, see `deployment/FOR_DEPLOYMENT.md`) and push notifications (see "Not built yet").
-- [ ] Shared links: set `SHARE_DOMAIN` (for example `herethere.app`) and `EXPO_PUBLIC_SHARE_URL` for store builds, and publish the two `/.well-known` files from the API so the app opens straight from a link (`deployment/FOR_DEPLOYMENT.md`, "Shared links").
+- [ ] Both store accounts and listings: Apple Developer (99 USD/year) and Google Play Console (25 USD one-time), with privacy policy and terms URLs and the data-safety / privacy-label answers (the pages are in `frontend/landing`).
+- [ ] Google Maps key for Android as the EAS variable `GOOGLE_MAPS_ANDROID_KEY`, restricted to the app id and signing SHA-1 (`deployment/BUILDS.md`, "Move Firebase and Maps to the company"). iPhone uses Apple Maps and needs no key. Expo Go works without it.
+- [ ] A real identity-verification provider (Manual Review by staff is the default; Persona is connected in its sandbox, iDenfy is built) set in the admin console under Settings > Integrations.
+- [ ] Once the app is listed: `APP_STORE_URL`, `PLAY_STORE_URL`, `ANDROID_CERT_SHA256` on the server so shared links open the app (`APPLE_TEAM_ID` is set already).
 
 ## What's inside
 
@@ -76,7 +55,8 @@ src/app/            screens (Expo Router: every file is a route)
   (tabs)/           the five tabs; each swaps HERE / THERE content by mode
   activity/ join/ host/     HERE: detail, join request, host review
   trip/ apply/ review/      THERE: detail, application, organizer review
-  chat/ safety              shared
+  chat/ group/ safety       shared (chat, group info, safety)
+  settings, my-data, appeal, no-shows/ ...   account and safety screens
 src/features/       the HERE and THERE tab screens
 src/components/     shared UI kit
 src/lib/            API client, auth, theme, hooks
@@ -84,14 +64,11 @@ src/lib/            API client, auth, theme, hooks
 
 ## Not built yet
 
-- Push notifications on real devices (the code exists but is untested; Expo Go cannot receive push, and Android needs Firebase in a real build).
-- A working live identity provider (Persona is connected but still in sandbox testing).
-- Host transfer when a host leaves (a host can only cancel), per-chat mute, trip waiting list and trip reminders, quiet hours.
-- Free-text search of activities is still filtered on the phone.
+- Host transfer when a host leaves (a host can only cancel) and per-chat mute.
 - Deferred deep linking (after installing from a shared link the person taps the link again).
 - Maps: only Milan has map data in the pilot; Android needs a Google Maps key.
 
-Built since this list was first written: THERE date polls, shared itinerary and budget notes, travel-buddy matching, the HERE waiting list, appeals, account deletion and export, live chat updates over a WebSocket, drafts, place search, shared links, and server-side paging with chat history loaded on scroll.
+Built since this list was first written: push notifications through Firebase (the live server holds the key; Settings > "Send a test push" checks it), notification groups with quiet hours, Sign in with Apple and Google, THERE date polls, shared itinerary and budget notes, travel-buddy matching, the HERE waiting list, appeals, account deletion and export, live chat updates over a WebSocket, drafts, place search, shared links, and server-side paging with chat history loaded on scroll.
 
 ## Checks
 
