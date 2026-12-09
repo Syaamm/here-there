@@ -342,7 +342,7 @@ let revealObserver = null;
 // each one animates in when it reaches the screen (right away if it is already in view), exactly like on the first visit.
 function replayModeCards() {
   if (!revealObserver) return;
-  const shown = [...document.querySelectorAll(".flow-title, .flow-step, .feature-col, .audience-card, .mode-card, .gallery-item")].filter(el => el.getClientRects().length);
+  const shown = [...document.querySelectorAll(".flow-title, .flow-step, .feature-col, .audience-card, .mode-card")].filter(el => el.getClientRects().length);
   shown.forEach(el => { el.style.transitionDelay = ""; el.classList.remove("is-visible"); });
   void document.body.offsetWidth; // apply the hidden state before observing
   shown.forEach(el => revealObserver.observe(el));
@@ -652,7 +652,7 @@ if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-mot
   const skip = ".phone, .phone-gallery-frame, .hv, [aria-hidden='true'], .faq-answer, .faq-item h3";
   const items = [...document.querySelectorAll(picks)].filter(el => !el.closest(skip) && !el.parentElement.closest(".rt"));
   items.forEach(el => el.classList.add("rt"));
-  const observer = new IntersectionObserver(entries => {
+  const onArrive = (entries, observer) => {
     const arriving = entries.filter(e => e.isIntersecting).map(e => e.target)
       .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left);
     arriving.forEach((el, i) => {
@@ -660,8 +660,11 @@ if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-mot
       el.classList.add("rt-in");
       observer.unobserve(el);
     });
-  }, { threshold: .15, rootMargin: "0px 0px -6% 0px" });
-  items.forEach(el => observer.observe(el));
+  };
+  const observer = new IntersectionObserver((e) => onArrive(e, observer), { threshold: .15, rootMargin: "0px 0px -6% 0px" });
+  // the very last lines of the page can never rise above a shrunken viewport edge, so the footer is watched at the true edge
+  const footObserver = new IntersectionObserver((e) => onArrive(e, footObserver), { threshold: .1 });
+  items.forEach(el => (el.closest(".site-footer") ? footObserver : observer).observe(el));
   document.documentElement.classList.add("rt-on");
 })();
 
