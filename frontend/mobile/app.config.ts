@@ -2,7 +2,10 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 // (this file runs in Node when Expo reads the settings; the project has no Node type package, so the two helpers are typed by hand)
 const { existsSync } = require('fs') as { existsSync(p: string): boolean };
-const path = require('path') as { resolve(...parts: string[]): string };
+const path = require('path') as { resolve(...parts: string[]): string; dirname(p: string): string };
+// This app's folder (frontend/mobile), found from this file rather than the folder the command runs in: an EAS build runs from
+// another folder, where the Firebase files were then not found (no Firebase, and the iPhone pod install failed on static linkage).
+const APP_DIR = path.dirname((require as unknown as { resolve(id: string): string }).resolve('./package.json'));
 
 /**
  * One app, two products: HERE and THERE are modes inside this binary (LAMIS).
@@ -36,21 +39,23 @@ const GOOGLE_IOS_URL_SCHEME = process.env.GOOGLE_IOS_URL_SCHEME?.trim();
 // GOOGLE_SERVICES_PLIST at them (on EAS: a file secret). Without a file that platform is built without Firebase, as before.
 // Where each one is read from, in this order: the path in the setting (on EAS: a file secret), then the git-ignored `secrets/` folder
 // next to this file, then (an older setup) the file next to this one. Keep them in `secrets/`: the files hold Google API keys and are not committed.
-const firebaseFile = (setting: string | undefined, name: string): string => setting ?? (existsSync(path.resolve(process.cwd(), 'secrets', name)) ? `./secrets/${name}` : `./${name}`);
+// A setting that names a missing file is skipped (e.g. an EAS file variable's cloud path during a --local build on GitHub).
+const firebaseFile = (setting: string | undefined, name: string): string =>
+  setting && existsSync(path.resolve(APP_DIR, setting)) ? setting : existsSync(path.resolve(APP_DIR, 'secrets', name)) ? `./secrets/${name}` : `./${name}`;
 const androidFirebase = firebaseFile(process.env.GOOGLE_SERVICES_JSON, 'google-services.json');
 const iosFirebase = firebaseFile(process.env.GOOGLE_SERVICES_PLIST, 'GoogleService-Info.plist');
 // The Android build fails if google-services.json has no entry for the app's package, so the Firebase file is only used when it
 // lists this build's package.
 const hasAndroidPackage = (file: string, pkg: string): boolean => {
   try {
-    const json = JSON.parse(require('fs').readFileSync(path.resolve(process.cwd(), file), 'utf8'));
+    const json = JSON.parse(require('fs').readFileSync(path.resolve(APP_DIR, file), 'utf8'));
     return (json.client ?? []).some((c: any) => c?.client_info?.android_client_info?.package_name === pkg);
   } catch {
     return false;
   }
 };
-const hasAndroidFirebase = existsSync(path.resolve(process.cwd(), androidFirebase)) && hasAndroidPackage(androidFirebase, APP_ID);
-const hasIosFirebase = existsSync(path.resolve(process.cwd(), iosFirebase));
+const hasAndroidFirebase = existsSync(path.resolve(APP_DIR, androidFirebase)) && hasAndroidPackage(androidFirebase, APP_ID);
+const hasIosFirebase = existsSync(path.resolve(APP_DIR, iosFirebase));
 const hasFirebase = hasAndroidFirebase || hasIosFirebase;
 
 export default ({ config }: ConfigContext): ExpoConfig => ({

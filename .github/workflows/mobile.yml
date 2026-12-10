@@ -37,6 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a   # 64-bit phones only: faster, less disk
+      # production (eas.json buildType app-bundle) makes the Play Store .aab; preview and development make an installable .apk
+      PKG: ${{ inputs.profile == 'production' && 'aab' || 'apk' }}
     steps:
       - name: Free disk space
         working-directory: .
@@ -46,6 +48,16 @@ jobs:
         run: |
           sudo mkdir -p /mnt/eas && sudo chown "$USER" /mnt/eas
           echo "EAS_LOCAL_BUILD_WORKINGDIR=/mnt/eas/work" >> "$GITHUB_ENV"
+      # A release build can run out of the runner's memory and be killed mid-build ("[ABORT] Received termination signal").
+      # Extra swap on the large disk keeps it alive.
+      - name: Add swap memory
+        working-directory: .
+        run: |
+          sudo fallocate -l 12G /mnt/eas-swap
+          sudo chmod 600 /mnt/eas-swap
+          sudo mkswap /mnt/eas-swap
+          sudo swapon /mnt/eas-swap
+          free -h
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: 'npm' }
@@ -57,10 +69,11 @@ jobs:
         working-directory: .
       - id: v
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-      - run: eas build --local -p android --profile ${{ inputs.profile }} --non-interactive --output build/app.apk
+      - run: eas build --local -p android --profile ${{ inputs.profile }} --non-interactive --output build/app.${{ env.PKG }}
       - uses: actions/upload-artifact@v4
-        with: { name: 'app-${{ inputs.profile }}-apk', path: frontend/mobile/build/app.apk, retention-days: 30 }
-      - if: inputs.profile == 'production'
+        with: { name: 'app-${{ inputs.profile }}-${{ env.PKG }}', path: 'frontend/mobile/build/app.${{ env.PKG }}', retention-days: 30 }
+      # The download link is for test builds only (store builds go to Play), and only once RELEASES_REPO is a real repo.
+      - if: inputs.profile == 'preview' && !startsWith(env.RELEASES_REPO, 'REPLACE_WITH')
         uses: softprops/action-gh-release@v2
         with:
           repository: ${{ env.RELEASES_REPO }}
@@ -105,13 +118,14 @@ jobs:
 
   ios:
     if: inputs.action == 'build' && (inputs.platform == 'all' || inputs.platform == 'ios')
-    runs-on: macos-latest
+    # Apple requires apps built with the iOS 27 SDK (Xcode 27) (ITMS-90725): GitHub's Xcode 27 image, as in the POS app.
+    runs-on: xcode-27
     env:
       IOS_PROFILE: ${{ inputs.profile == 'development' && 'development-testflight' || 'production-testflight' }}
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
-        with: { xcode-version: latest-stable }
+        with: { xcode-version: '27' }
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: 'npm' }
       - uses: expo/expo-github-action@v8
@@ -120,5 +134,15 @@ jobs:
         working-directory: .
       - name: Retry downloads (pod install)
         run: printf -- "--http1.1\n--retry 5\n--retry-delay 5\n--retry-all-errors\n--connect-timeout 30\n" > ~/.curlrc
+      # The iPhone Firebase file holds a Google API key, so the copy in git has it blanked. The full file comes from the GitHub
+      # secret GOOGLE_SERVICES_PLIST (its whole text) and replaces the blanked copy on this build machine only (never committed).
+      # Not in secrets/: EAS leaves git-ignored folders out of the build. EAS file variables are not passed to --local builds.
+      - name: iPhone Firebase file
+        env:
+          PLIST: ${{ secrets.GOOGLE_SERVICES_PLIST }}
+        run: |
+          if [ -z "$PLIST" ]; then echo "::error::Add the GitHub secret GOOGLE_SERVICES_PLIST (the full text of GoogleService-Info.plist)."; exit 1; fi
+          printf '%s\n' "$PLIST" > GoogleService-Info.plist
+          plutil -lint GoogleService-Info.plist
       - run: eas build --local -p ios --profile "$IOS_PROFILE" --non-interactive --output build/app.ipa
       - run: eas submit -p ios --profile "$IOS_PROFILE" --path build/app.ipa --non-interactive
