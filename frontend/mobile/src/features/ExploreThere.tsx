@@ -97,7 +97,7 @@ export function ExploreThere() {
   const more = filtered ? [] : ahead.slice(2);
   const [moreOpen, setMoreOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false); // the trips under way, when there are several
-  const { width, gutter } = useLayout();
+  const { width, gutter, isTablet } = useLayout();
   const cardW = Math.min(480, width - gutter * 2 - 28); // a bit of the next card peeks in, so it is clear you can swipe
   const MAX = 4;
   // only the first section on the page has big cards: Taking part / Next up when shown, else the first trip list that has any
@@ -129,9 +129,9 @@ export function ExploreThere() {
         <Reveal index={0} style={{ gap: sp(12) }}>
           <SectionHeader title={t('Next up')} />
           {/* each plan of yours is a card of its own, one under the other, soonest first */}
-          <View style={{ gap: sp(12) }}>
+          <View style={[{ gap: sp(12) }, isTablet && { flexDirection: 'row', flexWrap: 'wrap' }]}>
             {next.map((x) => (
-              <View key={x.key} style={{ width: '100%', maxWidth: sc(480) }}>
+              <View key={x.key} style={isTablet ? { flexGrow: 1, flexBasis: 420, maxWidth: 560 } : { width: '100%', maxWidth: sc(480) }}>
                 <TripNextUpCard t={x.t} status={{ label: t(x.label), tone: x.tone }} />
               </View>
             ))}
@@ -249,6 +249,7 @@ export function ExploreThere() {
 function ListSection({ index, big, title, list, max, onMore }: { index: number; /** the first section on the page keeps the big cards; the others are compact rows */ big: boolean; title: string; list: Trip[]; max: number; onMore: () => void }) {
   const { c } = useTheme();
   const { t } = useT();
+  const { isWide } = useLayout(); // iPads and tablets turned sideways: the compact rows go two to a line
   if (list.length === 0) return null;
   // a group with more than 20 shows only 3, with a hint for the rest; "See all" opens just this group
   const over = list.length > 20;
@@ -257,9 +258,17 @@ function ListSection({ index, big, title, list, max, onMore }: { index: number; 
   return (
     <Reveal index={index} style={{ gap: sp(12) }}>
       <SectionHeader title={title} />
-      {list.slice(0, count).map((trip) =>
-        big && BIG_TRIP_CARDS ? <TripBig key={trip.id} t={trip} tag={trip.tags[0] ? t(trip.tags[0][0].toUpperCase() + trip.tags[0].slice(1)) : undefined} /> : <TripRow key={trip.id} t={trip} />,
-      )}
+      {(() => {
+        const cards = list.slice(0, count).map((trip) => ({ id: trip.id, el: big && BIG_TRIP_CARDS ? <TripBig key={trip.id} t={trip} tag={trip.tags[0] ? t(trip.tags[0][0].toUpperCase() + trip.tags[0].slice(1)) : undefined} /> : <TripRow key={trip.id} t={trip} /> }));
+        if (!isWide || big) return cards.map((x) => x.el);
+        return (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sp(12) }}>
+            {cards.map((x) => (
+              <View key={x.id} style={{ width: '48.9%' }}>{x.el}</View>
+            ))}
+          </View>
+        );
+      })()}
       {hidden > 0 ? (
         <Pressable
           accessibilityRole="button"

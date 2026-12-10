@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { Animated, Easing, Pressable, View } from 'react-native';
@@ -66,8 +67,13 @@ export function Hero({ color, icon, category, right, height = 220, rounded, plai
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { c } = useTheme();
+  const onScreen = useIsFocused();
+  const hasPhoto = !!image || !!(category && CAT_IMAGES[category]);
+  // clock / battery over the hero: white on a photo with the dark wash (round), black on a plain pale block; a bare photo is left alone
+  const barStyle: 'light' | 'dark' | undefined = hasPhoto ? (round ? 'light' : undefined) : 'dark';
   return (
     <View style={{ height: height + (rounded || plain ? 0 : statusTop(insets.top)), backgroundColor: color, borderRadius: rounded ? sc(24) : 0, overflow: 'hidden', justifyContent: 'center', alignItems: 'center' }}>
+      {onScreen && barStyle ? <StatusBar style={barStyle} /> : null}
       {image ? <Image source={image} contentFit="cover" accessibilityElementsHidden importantForAccessibility="no" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} /> : null}
       {category && CAT_IMAGES[category] ? <Image source={CAT_IMAGES[category]} contentFit="cover" accessibilityElementsHidden importantForAccessibility="no" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} /> : null}
       {icon && !image && !(category && CAT_IMAGES[category]) ? <Ionicons name={icon} size={sc(72)} color="#102F29" style={{ opacity: 0.35 }} accessibilityElementsHidden /> : null}

@@ -6,13 +6,13 @@ import { errMsg, ErrorBanner, Icon } from '../ui';
 const MIN = 10; // the same minimum the server asks for
 
 /** A password box with its own show / hide eye. */
-function PasswordField({ label, value, onChange, autoComplete, autoFocus }: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; autoFocus?: boolean }) {
+function PasswordField({ label, value, onChange, autoComplete, autoFocus, invalid }: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; autoFocus?: boolean; invalid?: boolean }) {
   const [show, setShow] = useState(false);
   return (
-    <label className="lg-field">
+    <label className={invalid ? 'lg-field lg-invalid' : 'lg-field'}>
       {label}
       <span className="lg-pass">
-        <input type={show ? 'text' : 'password'} autoComplete={autoComplete} required autoFocus={autoFocus} value={value} onChange={(e) => onChange(e.target.value)} />
+        <input type={show ? 'text' : 'password'} autoComplete={autoComplete} required autoFocus={autoFocus} aria-invalid={invalid || undefined} value={value} onChange={(e) => onChange(e.target.value)} />
         <button type="button" className="lg-eye" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             {show ? (
@@ -46,6 +46,8 @@ export function ChoosePassword({ session, onDone, onSignOut }: { session: Sessio
   const [busy, setBusy] = useState(false);
 
   const problem = next && next.length < MIN ? `Use at least ${MIN} characters.` : next && next === current ? 'Choose a password different from the temporary one.' : again && again !== next ? 'The two new passwords are not the same.' : null;
+  const badNext = !!next && next.length < MIN; // red only while something is typed and it is still too short
+  const badAgain = !!again && again !== next;
   const ready = !!current && next.length >= MIN && next !== current && next === again;
 
   const submit = async (e: FormEvent) => {
@@ -76,10 +78,10 @@ export function ChoosePassword({ session, onDone, onSignOut }: { session: Sessio
         <ErrorBanner message={error} />
         <div className="lg-form">
           <PasswordField label="Temporary password" value={current} onChange={setCurrent} autoComplete="current-password" autoFocus />
-          <PasswordField label="New password" value={next} onChange={setNext} autoComplete="new-password" />
-          <PasswordField label="New password again" value={again} onChange={setAgain} autoComplete="new-password" />
+          <PasswordField label="New password" value={next} onChange={setNext} autoComplete="new-password" invalid={badNext} />
+          <PasswordField label="New password again" value={again} onChange={setAgain} autoComplete="new-password" invalid={badAgain} />
         </div>
-        <p className="lg-note" role={problem ? 'alert' : undefined}>
+        <p key={problem ?? 'hint'} className={problem ? 'lg-note lg-problem' : 'lg-note'} role={problem ? 'alert' : undefined}>
           {problem ?? `At least ${MIN} characters. A phrase of a few words works well.`}
         </p>
         <button className="lg-btn" disabled={busy || !ready}>
