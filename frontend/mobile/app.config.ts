@@ -39,7 +39,9 @@ const GOOGLE_IOS_URL_SCHEME = process.env.GOOGLE_IOS_URL_SCHEME?.trim();
 // GOOGLE_SERVICES_PLIST at them (on EAS: a file secret). Without a file that platform is built without Firebase, as before.
 // Where each one is read from, in this order: the path in the setting (on EAS: a file secret), then the git-ignored `secrets/` folder
 // next to this file, then (an older setup) the file next to this one. Keep them in `secrets/`: the files hold Google API keys and are not committed.
-const firebaseFile = (setting: string | undefined, name: string): string => setting ?? (existsSync(path.resolve(APP_DIR, 'secrets', name)) ? `./secrets/${name}` : `./${name}`);
+// A setting that names a missing file is skipped (e.g. an EAS file variable's cloud path during a --local build on GitHub).
+const firebaseFile = (setting: string | undefined, name: string): string =>
+  setting && existsSync(path.resolve(APP_DIR, setting)) ? setting : existsSync(path.resolve(APP_DIR, 'secrets', name)) ? `./secrets/${name}` : `./${name}`;
 const androidFirebase = firebaseFile(process.env.GOOGLE_SERVICES_JSON, 'google-services.json');
 const iosFirebase = firebaseFile(process.env.GOOGLE_SERVICES_PLIST, 'GoogleService-Info.plist');
 // The Android build fails if google-services.json has no entry for the app's package, so the Firebase file is only used when it
