@@ -134,5 +134,15 @@ jobs:
         working-directory: .
       - name: Retry downloads (pod install)
         run: printf -- "--http1.1\n--retry 5\n--retry-delay 5\n--retry-all-errors\n--connect-timeout 30\n" > ~/.curlrc
+      # The iPhone Firebase file holds a Google API key, so the copy in git has it blanked. The full file comes from the GitHub
+      # secret GOOGLE_SERVICES_PLIST (its whole text) and replaces the blanked copy on this build machine only (never committed).
+      # Not in secrets/: EAS leaves git-ignored folders out of the build. EAS file variables are not passed to --local builds.
+      - name: iPhone Firebase file
+        env:
+          PLIST: ${{ secrets.GOOGLE_SERVICES_PLIST }}
+        run: |
+          if [ -z "$PLIST" ]; then echo "::error::Add the GitHub secret GOOGLE_SERVICES_PLIST (the full text of GoogleService-Info.plist)."; exit 1; fi
+          printf '%s\n' "$PLIST" > GoogleService-Info.plist
+          plutil -lint GoogleService-Info.plist
       - run: eas build --local -p ios --profile "$IOS_PROFILE" --non-interactive --output build/app.ipa
       - run: eas submit -p ios --profile "$IOS_PROFILE" --path build/app.ipa --non-interactive
