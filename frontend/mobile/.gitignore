@@ -11,8 +11,9 @@ expo-env.d.ts
 
 # Google keys and other secrets: never committed (see app.config.ts)
 secrets/
-google-services.json
-GoogleService-Info.plist
+# google-services.json and GoogleService-Info.plist are NOT listed here: they are already in git (the iPhone one with its API key
+# blanked; the build fills it in from a GitHub secret), and EAS leaves every file listed here out of the build. Listed, the
+# build had no Firebase: no push, and on iPhone pod install failed ("SPM + static linkage is not supported").
 
 # Native
 .kotlin/
