@@ -80,3 +80,11 @@
   .lg-card, .lg-mark img { animation: none; }
   .lg-btn, .lg-btn .icon, .lg-field input, .lg-eye, .lg-link { transition: none; }
 }
+
+/* Password problems: red message that shakes once, and the offending boxes turn red */
+@keyframes lg-shake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-7px); } 30% { transform: translateX(6px); } 45% { transform: translateX(-5px); } 60% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+.lg-problem { color: #b3261e; font-weight: 600; background: #fdecea; border: 1px solid #f3b8b3; border-radius: 12px; padding: 10px 14px; animation: lg-shake 0.45s ease; }
+.lg-invalid { color: #b3261e; }
+.lg-invalid input, .lg-invalid input:hover { border-color: #d93025; background: #fff8f7; }
+.lg-invalid input:focus { border-color: #d93025; box-shadow: 0 0 0 4px rgba(217, 48, 37, 0.15); }
+@media (prefers-reduced-motion: reduce) { .lg-problem { animation: none; } }

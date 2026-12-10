@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ModeTransition } from '@/components/ModeTransition';
+import { ModeLogoPreload, ModeTransition } from '@/components/ModeTransition';
 import { closeKeyboard } from '@/lib/keyboard';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -202,6 +202,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
+      <ModeLogoPreload />
       {moving ? <ModeTransition target={moving} onCovered={() => {
           setMode(moving);
           const after = afterRef.current;

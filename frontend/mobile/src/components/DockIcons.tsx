@@ -3,10 +3,10 @@ import { Animated, View, type ColorValue } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { DOCK, DockFillContext, useAnim } from '@/lib/dock';
 import { useMe } from '@/lib/auth';
-import { useLayout } from '@/lib/layout';
 import { useTheme } from '@/lib/theme';
 import { Avatar } from '@/components/ui';
-
+
+
 import { sc, useScale } from '@/lib/scale';
 type Props = { size: number; color: string; focused: boolean };
 
@@ -82,8 +82,7 @@ export const svgTabIcon = (Icon: Custom) =>
     // The solid icon appears the moment a tab is touched, before the tab bar has handed out its "open" colour, so the two
     // looks carry their own colours: the open one is never drawn in the inactive grey.
     const { c } = useTheme();
-    const { isWide } = useLayout();
-    const open = isWide ? c.green : c.text;
+    const open = c.text; // the same on every screen size: tablets use the same bottom dock as phones
     return <TabGlyph size={DOCK.icon} focused={focused} render={(solid) => <Icon size={DOCK.icon} color={solid ? open : c.muted} focused={solid} />} />;
   };
 

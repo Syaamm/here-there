@@ -12,6 +12,7 @@ import { post } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { tap } from '@/lib/haptics';
 import { useAction } from '@/lib/hooks';
+import { BREAKPOINTS } from '@/lib/layout';
 import { useTheme, type Mode } from '@/lib/theme';
 import { useT } from '@/lib/i18n';
 import { tracking, sc, sp, sph } from '@/lib/scale';
@@ -145,16 +146,98 @@ function Sheet({ onLogin, onSignUp, onExplore, busy, error, onHeight }: { onLogi
   );
 }
 
+type Actions = { onLogin: () => void; onSignUp: () => void; onExplore: () => void; busy: boolean; error?: string | null };
+
+/**
+ * Tablets and iPads (640 pt wide and up) only; phones never reach this and keep Page + Sheet above exactly as they were.
+ * Portrait: the photo spans the whole width and melts into the green, then the name, then a full-width white sheet whose
+ * buttons stay in a comfortable centred column. Landscape: photo on the left half, the name and a white card on the right.
+ */
+function TabletWelcome({ onLogin, onSignUp, onExplore, busy, error }: Actions) {
+  const { t } = useT();
+  const insets = useSafeAreaInsets();
+  const { width: W, height: H } = useWindowDimensions();
+  const look = LOOK.here;
+  const landscape = W > H;
+  const pill = { minHeight: 58, borderRadius: 32, borderWidth: 1, borderColor: 'rgba(0,0,0,0.07)', alignItems: 'center' as const, justifyContent: 'center' as const };
+  const markW = Math.min(landscape ? W * 0.26 : W * 0.4, 360);
+  const brand = (
+    <View style={{ alignSelf: 'stretch' }}>
+      <View style={{ alignSelf: 'flex-start' }}>
+        <LamisWordmark height={Math.round((markW * 276) / 947)} onDark />
+      </View>
+      <Text style={{ color: look.taglineColor, fontSize: 22, fontWeight: '500', marginTop: 10 }}>{t(look.tagline)}</Text>
+    </View>
+  );
+  const actions = (
+    <>
+      <ErrorBanner message={error} />
+      <Pressable accessibilityRole="button" onPress={() => { tap('Medium'); onLogin(); }} style={({ pressed: p }) => [pill, { backgroundColor: FOREST }, p && { opacity: 0.88 }]}>
+        <Text style={{ color: '#fff', fontSize: 17, fontWeight: '500' }}>{t('Log in')}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => { tap('Light'); onExplore(); }} style={({ pressed: p }) => [pill, { marginTop: 12, opacity: busy ? 0.5 : 1 }, p && { opacity: 0.88 }]}>
+        <Text style={{ color: '#000', fontSize: 17, fontWeight: '500' }}>{busy ? t('One moment…') : t('Explore')}</Text>
+      </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 36 }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(0,0,0,0.09)' }} />
+        <Text style={{ color: 'rgba(0,0,0,0.6)', fontSize: 14 }}>{t("Don't have an account?")}</Text>
+        <Pressable accessibilityRole="link" hitSlop={12} onPress={() => { tap('Light'); onSignUp(); }} style={{ minHeight: 40, justifyContent: 'center' }}>
+          <Text style={{ color: FOREST, fontSize: 17, fontWeight: '600' }}>{t('Sign up')}</Text>
+        </Pressable>
+        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(0,0,0,0.09)' }} />
+      </View>
+      <LegalLinks lead={t('18+ only')} color="rgba(0,0,0,0.6)" linkColor="rgba(0,0,0,0.88)" style={{ marginTop: 28 }} />
+    </>
+  );
+
+  if (landscape) {
+    return (
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: PANEL }}>
+        <StatusBar style="light" />
+        <View style={{ width: '50%', height: '100%' }}>
+          <Image source={look.photo} resizeMode="cover" accessibilityLabel="" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />
+          <LinearGradient colors={['rgba(0,0,0,0.38)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + 90 }} />
+          <LinearGradient colors={['rgba(17,47,43,0)', PANEL]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 140 }} />
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
+          <View style={{ width: '100%', maxWidth: 480 }}>
+            <View style={{ marginBottom: 28 }}>{brand}</View>
+            <View style={{ backgroundColor: '#fff', borderRadius: 40, padding: 28 }}>{actions}</View>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: PANEL }}>
+      <StatusBar style="light" />
+      <View style={{ flex: 1, minHeight: H * 0.2 }}>
+        <Image source={look.photo} resizeMode="cover" accessibilityLabel="" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />
+        <LinearGradient colors={['rgba(0,0,0,0.38)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + 90 }} />
+        <LinearGradient colors={look.fadeColors} locations={look.fadeAt} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 150 }} />
+      </View>
+      <View style={{ alignItems: 'center', paddingBottom: 36 }}>
+        <View style={{ width: '100%', maxWidth: 520, paddingHorizontal: 24 }}>{brand}</View>
+      </View>
+      <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 54, borderTopRightRadius: 54, paddingTop: 56, paddingBottom: insets.bottom + 24, alignItems: 'center', minHeight: H * 0.46 }}>
+        <View style={{ width: '100%', maxWidth: 520, paddingHorizontal: 24 }}>{actions}</View>
+      </View>
+    </View>
+  );
+}
+
 /** First screen: the green LAMIS page, 18+ only. There is no HERE / THERE switch here (the product is chosen inside the app). */
 export default function Welcome() {
   const router = useRouter();
   const { notice, signIn } = useMe();
   const demo = useAction();
-  const { height: screenH } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
   const [sheetH, setSheetH] = useState(Math.round(screenH * 0.44)); // measured once the sheet is drawn (an error line makes it taller)
   // "Explore": a temporary read-only guest session. No account, no personal data.
   const explore = () => demo.run(async () => signIn(await post<{ token: string }>('/v1/auth/guest')));
   const common = { onLogin: () => router.push('/login'), onSignUp: () => router.push('/register'), onExplore: explore, busy: demo.busy, error: notice ?? demo.error };
+  if (screenW >= BREAKPOINTS.medium) return <TabletWelcome {...common} />; // iPads and Android tablets only
   return (
     <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       <StatusBar style={LOOK.here.bar} />

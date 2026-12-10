@@ -17,6 +17,7 @@ import { HomeIcon, MessageIcon, ProfileGlyph, SearchIcon, svgTabIcon } from '@/c
 import { useTheme } from '@/lib/theme';
 import { fontOf } from '@/lib/fonts';
 import { useT } from '@/lib/i18n';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { sc, sp, sph } from '@/lib/scale';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -33,8 +34,9 @@ export default function TabsLayout() {
   const router = useRouter();
   const { mode, c } = useTheme();
   const { onboarding } = useMe();
+  const insets = useSafeAreaInsets(); // the side rail (tablets) starts below the status bar
   // sizes and the per-platform bottom spacing (iPhone home indicator, Android gesture or 3-button bar) live in lib/dock
-  const { isWide, barHeight, bottom: dockBottom, space: dockSpace } = useDockMetrics();
+  const { isWide, sideExtra, barHeight, bottom: dockBottom, space: dockSpace } = useDockMetrics();
   // the Message badge: asked of the server every minute (the live connection moves it at once when something arrives), and changed at once by the screens that read things (lib/unread)
   const polled = useLoad(() => get<{ unreadCount: number }>('/v1/notifications?unread=true&limit=1'), [], 60_000, undefined, { live: true });
   useEffect(() => {
@@ -138,16 +140,16 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: c.muted,
         // The active item gets a soft green highlight on the side rail (never the system blue).
         tabBarActiveBackgroundColor: isWide ? c.accentSoft : 'transparent',
-        tabBarItemStyle: isWide ? { borderRadius: sc(12), marginVertical: 2, paddingVertical: sp(4) } : undefined,
+        tabBarItemStyle: isWide ? { borderRadius: 16, marginVertical: 6, paddingVertical: 12 } : undefined,
         tabBarStyle: isWide
-          ? { backgroundColor: c.surface, borderRightColor: c.line, width: sc(232), minWidth: sc(232), maxWidth: sc(232), flexGrow: 0, flexShrink: 0, paddingTop: sp(16), paddingHorizontal: sph(10) }
+          ? { backgroundColor: c.surface, borderRightColor: c.line, width: 120, minWidth: 120, maxWidth: 120, flexGrow: 0, flexShrink: 0, paddingTop: Math.max(insets.top, 12) + 16, paddingHorizontal: 10 }
           : // a floating pill: the bar itself is see-through, the pill is drawn by tabBarBackground below.
             // Room for the raised Create button and for the labels, plus the phone's home-indicator inset.
-            ({ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0, height: barHeight, paddingTop: 0, paddingBottom: dockBottom, paddingHorizontal: sph(18), transform: [{ translateY: dockSlide }] } as never),
-        tabBarBackground: isWide ? undefined : () => <DockBackground bottom={dockBottom} />,
+            ({ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0, height: barHeight, paddingTop: 0, paddingBottom: dockBottom, paddingHorizontal: sph(18) + sideExtra, transform: [{ translateY: dockSlide }] } as never),
+        tabBarBackground: isWide ? undefined : () => <DockBackground bottom={dockBottom} extra={sideExtra} />,
         // icons only on the phone dock (screen readers still hear each tab's name); the side rail keeps its words
         tabBarShowLabel: isWide,
-        tabBarLabelStyle: { ...fontOf('600'), fontSize: isWide ? 16 : 12 },
+        tabBarLabelStyle: { ...fontOf('600'), fontSize: isWide ? 13 : 12 },
         tabBarBadgeStyle: { backgroundColor: c.danger, color: '#fff' },
       }}
     >

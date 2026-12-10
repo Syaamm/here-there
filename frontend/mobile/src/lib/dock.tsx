@@ -103,11 +103,14 @@ export const DOCK = {
 export const dockGap = (inset: number) => (inset >= 40 ? inset + 6 : inset > 0 ? 28 : 12);
 
 export function useDockMetrics() {
-  const { isWide } = useLayout();
+  const { width } = useLayout();
   const insets = useSafeAreaInsets();
+  // Every screen size uses the same floating bottom dock (no side rail). On a tablet turned sideways the pill is kept to a comfortable width instead of spanning the whole screen.
+  const isWide = false;
+  const sideExtra = Math.max(0, Math.round((width - 640) / 2)) * (width >= 1000 ? 1 : 0);
   const bottom = dockGap(insets.bottom);
   const pill = Math.max(DOCK.pill, scBase(DOCK.pill)); // the dock does not grow with the text size
-  return { isWide, pill, bottom, barHeight: pill + bottom, space: isWide ? 0 : pill + bottom };
+  return { isWide, sideExtra, pill, bottom, barHeight: pill + bottom, space: isWide ? 0 : pill + bottom };
 }
 
 /** An Animated.Value created once (useRef(new Animated.Value()) would build a throw-away one on every render). */
@@ -145,7 +148,7 @@ export function useHideDockFade(hide: boolean) {
   }, [hide]);
 }
 
-export const DockBackground = memo(function DockBackground({ bottom }: { bottom: number }) {
+export const DockBackground = memo(function DockBackground({ bottom, extra = 0 }: { bottom: number; extra?: number }) {
   const { c } = useTheme();
   const noFade = useSyncExternalStore(watchFade, () => fadeOff > 0);
   return (
@@ -155,8 +158,8 @@ export const DockBackground = memo(function DockBackground({ bottom }: { bottom:
         pointerEvents="none"
         style={{
           position: 'absolute',
-          left: DOCK.sideInset,
-          right: DOCK.sideInset,
+          left: DOCK.sideInset + extra,
+          right: DOCK.sideInset + extra,
           top: 0,
           bottom,
           borderRadius: sc(999),

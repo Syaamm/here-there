@@ -15,9 +15,10 @@ const LOOK: Record<Mode, { fill: string; logo: number; label: string }> = {
  * fade away and show the new product. Only opacity and scale animate, on the native thread.
  */
 export function ModeTransition({ target, onCovered, onDone }: { target: Mode; onCovered: () => void; onDone: () => void }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const look = LOOK[target];
-  const size = Math.min(width * 0.8, 340); // the picture has empty margin around the mark, so it is drawn large
+  const short = Math.min(width, height);
+  const size = short >= 640 ? Math.min(short * 0.6, 520) : Math.min(width * 0.8, 340); // the picture has empty margin around the mark, so it is drawn large (larger on tablets)
   const cover = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -46,9 +47,23 @@ export function ModeTransition({ target, onCovered, onDone }: { target: Mode; on
     <Animated.View pointerEvents="auto" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: look.fill, opacity: cover }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View accessible accessibilityLabel={look.label} style={{ transform: [{ scale: pop }] }}>
-          <Image source={look.logo} contentFit="contain" style={{ width: size, height: size }} />
+          <Image source={look.logo} contentFit="contain" priority="high" cachePolicy="memory-disk" transition={0} style={{ width: size, height: size }} />
         </Animated.View>
       </View>
     </Animated.View>
+  );
+}
+
+/**
+ * Draws both logos once, invisibly, as soon as the app is up, so they are already decoded when the switch needs them (the switch
+ * is only about a third of a second long; a logo decoded after it opens can still be blank when the colour fades away again).
+ */
+export function ModeLogoPreload() {
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, opacity: 0.01, overflow: 'hidden' }}>
+      {(Object.keys(LOOK) as Mode[]).map((m) => (
+        <Image key={m} source={LOOK[m].logo} contentFit="contain" priority="high" cachePolicy="memory-disk" style={{ width: 512, height: 512 }} />
+      ))}
+    </View>
   );
 }

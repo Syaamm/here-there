@@ -121,7 +121,7 @@ export function ExploreHere() {
   const inNext = new Set([...next, ...more].map((x) => x.activity.id));
   const soon = sections[0].items.filter((a) => !inNext.has(a.id));
   const [soonOpen, setSoonOpen] = useState(false);
-  const { width, gutter } = useLayout();
+  const { width, gutter, isTablet } = useLayout();
   const cardW = Math.min(480, width - gutter * 2 - 28); // a bit of the next card peeks in, so it is clear you can swipe
   const MAX = 4;
   // only the first section on the page has big cards: Next up when shown, else the first list that has any
@@ -159,9 +159,9 @@ export function ExploreHere() {
         <Reveal index={0} style={{ gap: sp(12) }}>
           <SectionHeader title={t('Next up')} />
           {/* each plan of yours is a card of its own, one under the other, soonest first */}
-          <View style={{ gap: sp(12) }}>
+          <View style={[{ gap: sp(12) }, isTablet && { flexDirection: 'row', flexWrap: 'wrap' }]}>
             {next.map((x) => (
-              <View key={x.key} style={{ width: '100%', maxWidth: sc(480) }}>
+              <View key={x.key} style={isTablet ? { flexGrow: 1, flexBasis: 420, maxWidth: 560 } : { width: '100%', maxWidth: sc(480) }}>
                 <NextUpCard a={x.activity} status={{ label: t(x.label), tone: x.tone }} />
               </View>
             ))}
@@ -396,6 +396,7 @@ export function LivePill({ label, onPress }: { label: string; onPress: () => voi
 function ListSection({ index, big, title, list, max, onMore }: { index: number; /** the first section on the page keeps the big cards; the others are compact rows */ big: boolean; title: string; list: Activity[]; max: number; onMore: () => void }) {
   const { c } = useTheme();
   const { t } = useT();
+  const { isWide } = useLayout(); // iPads and tablets turned sideways: the compact rows go two to a line
   if (list.length === 0) return null;
   // a section with more than 20 shows only 3, with a hint for the rest; "See all" opens just this section
   const over = list.length > 20;
@@ -404,9 +405,17 @@ function ListSection({ index, big, title, list, max, onMore }: { index: number; 
   return (
     <Reveal index={index} style={{ gap: sp(12) }}>
       <SectionHeader title={title} />
-      {list.slice(0, count).map((a) =>
-        big && BIG_FEED_CARDS ? <ActivityBig key={a.id} a={a} tag={a.status === 'in_progress' ? t('Happening now') : t(CATS[a.category]?.label ?? a.category)} /> : <ActivityRow key={a.id} a={a} />,
-      )}
+      {(() => {
+        const cards = list.slice(0, count).map((a) => ({ id: a.id, el: big && BIG_FEED_CARDS ? <ActivityBig key={a.id} a={a} tag={a.status === 'in_progress' ? t('Happening now') : t(CATS[a.category]?.label ?? a.category)} /> : <ActivityRow key={a.id} a={a} /> }));
+        if (!isWide || big) return cards.map((x) => x.el);
+        return (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sp(12) }}>
+            {cards.map((x) => (
+              <View key={x.id} style={{ width: '48.9%' }}>{x.el}</View>
+            ))}
+          </View>
+        );
+      })()}
       {hidden > 0 ? (
         <Pressable
           accessibilityRole="button"
