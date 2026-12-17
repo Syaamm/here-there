@@ -11,6 +11,7 @@ import { PrismaService } from '../common/prisma.service';
 import { RateLimiter } from '../common/rate-limiter';
 import { SmsService } from '../common/sms.service';
 import { fixedCodeFor } from '../common/test-codes';
+import { codeEmail } from '../common/email-template';
 import { parse } from '../common/validate';
 import { blindIndex, decryptField, encryptField, isEncrypted } from '../common/vault';
 
@@ -106,7 +107,8 @@ export class ContactVerificationService implements OnModuleInit {
   /** Emails a code to the NEW address. Only when it is entered does the account's email change. */
   async sendEmailChangeCode(user: User, newEmail: string): Promise<{ devCode?: string }> {
     return this.issue(user, 'email_change', newEmail, (code) =>
-      this.email.send(newEmail, 'Confirm your new LAMIS email', `Your confirmation code is ${code}.\n\nIt expires in 15 minutes. If you did not ask to use this address for LAMIS, you can ignore this email.`),
+      this.email.send(newEmail, 'Confirm your new LAMIS email', `Your confirmation code is ${code}.\n\nIt expires in 15 minutes. If you did not ask to use this address for LAMIS, you can ignore this email.`,
+        codeEmail({ eyebrow: 'Email change', icon: 'mail', heading: 'Confirm your new email', intro: 'Almost there. Enter this code in the LAMIS app to use this address for your account.', code, note: 'If you did not ask to use this address for LAMIS, you can safely ignore this email.' })),
     );
   }
 
@@ -126,6 +128,7 @@ export class ContactVerificationService implements OnModuleInit {
           user.email,
           'Reset your LAMIS password',
           `Your password reset code is ${code}.\n\nIt expires in 15 minutes. If you did not ask to reset your password, you can ignore this email: your password has not changed.`,
+          codeEmail({ eyebrow: 'Password reset', icon: 'lock', heading: 'Reset your password', intro: 'Almost there. Enter this code in the LAMIS app to choose a new password.', code, note: 'If you did not ask to reset your password, you can safely ignore this email: your password has not changed.' }),
         ),
       false,
     );
@@ -149,6 +152,7 @@ export class ContactVerificationService implements OnModuleInit {
         user.email,
         'Your LAMIS verification code',
         `Your verification code is ${code}.\n\nIt expires in 15 minutes. If you did not create a LAMIS account, you can ignore this email.`,
+        codeEmail({ eyebrow: 'Account verification', icon: 'mail', heading: 'Verify your email', intro: 'Almost there. Enter this code in the LAMIS app to finish setting up your account.', code, note: 'If you did not create a LAMIS account, you can safely ignore this email.' }),
       ),
     );
   }

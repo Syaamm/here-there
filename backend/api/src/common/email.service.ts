@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import { allowsSimulated, isDemo } from './demo';
+import type { RichBody } from './email-template';
 import { activeIntegration } from './integration-config';
 
 /**
@@ -45,10 +46,10 @@ export class EmailService {
     return { transport: this.smtp.transport, from: v.from || undefined };
   }
 
-  async send(to: string, subject: string, text: string) {
+  async send(to: string, subject: string, text: string, rich?: RichBody) {
     const integration = this.integrationTransport();
     if (integration) {
-      await integration.transport.sendMail({ from: integration.from ?? process.env.EMAIL_FROM ?? 'LAMIS <no-reply@herethere.local>', to, subject, text });
+      await integration.transport.sendMail({ from: integration.from ?? process.env.EMAIL_FROM ?? 'LAMIS <no-reply@herethere.local>', to, subject, text, ...(rich ?? {}) });
       return;
     }
     if (activeIntegration('email')?.provider === 'dev' && process.env.NODE_ENV !== 'test') {
@@ -60,7 +61,7 @@ ${text}
       return;
     }
     if (this.transporter) {
-      await this.transporter.sendMail({ from: process.env.EMAIL_FROM ?? 'LAMIS <no-reply@herethere.local>', to, subject, text });
+      await this.transporter.sendMail({ from: process.env.EMAIL_FROM ?? 'LAMIS <no-reply@herethere.local>', to, subject, text, ...(rich ?? {}) });
       return;
     }
     if (process.env.NODE_ENV === 'test') {
